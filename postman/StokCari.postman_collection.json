@@ -763,6 +763,35 @@
       "name": "5. Fiş akışı (sırayla çalıştırın)",
       "item": [
         {
+          "name": "0) Fiş serilerini listele (seri Id'lerini kaydeder)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/receipt-series",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "receipt-series"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Durum kodu 200', function () { pm.response.to.have.status(200); });",
+                  "const list = pm.response.json();",
+                  "const sale = list.find(s => s.type === 'Sale');",
+                  "const purchase = list.find(s => s.type === 'Purchase');",
+                  "pm.test('Satış ve alış serisi tanımlı', function () { pm.expect(sale).to.be.ok; pm.expect(purchase).to.be.ok; });",
+                  "pm.collectionVariables.set('saleSeriesId', sale.id);",
+                  "pm.collectionVariables.set('purchaseSeriesId', purchase.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "1) Alış fişi (Draft) - stok girişi için",
           "request": {
             "method": "POST",
@@ -784,7 +813,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"accountId\": \"{{accountId}}\",\n  \"stockId\": \"{{stockId}}\",\n  \"type\": \"Purchase\",\n  \"series\": \"ALS\",\n  \"receiptDate\": \"2026-10-13\",\n  \"quantity\": 10,\n  \"unitPrice\": 20,\n  \"description\": \"Açılış alışı\"\n}",
+              "raw": "{\n  \"accountId\": \"{{accountId}}\",\n  \"stockId\": \"{{stockId}}\",\n  \"type\": \"Purchase\",\n  \"receiptSeriesId\": \"{{purchaseSeriesId}}\",\n  \"receiptDate\": \"2026-10-13\",\n  \"quantity\": 10,\n  \"unitPrice\": 20,\n  \"description\": \"Açılış alışı\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -857,7 +886,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"accountId\": \"{{accountId}}\",\n  \"stockId\": \"{{stockId}}\",\n  \"type\": \"Sale\",\n  \"series\": \"SAT\",\n  \"receiptDate\": \"2026-10-13\",\n  \"quantity\": 2,\n  \"unitPrice\": 30,\n  \"description\": \"Ahmet'e 2 kg satış\"\n}",
+              "raw": "{\n  \"accountId\": \"{{accountId}}\",\n  \"stockId\": \"{{stockId}}\",\n  \"type\": \"Sale\",\n  \"receiptSeriesId\": \"{{saleSeriesId}}\",\n  \"receiptDate\": \"2026-10-13\",\n  \"quantity\": 2,\n  \"unitPrice\": 30,\n  \"description\": \"Ahmet'e 2 kg satış\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -977,6 +1006,38 @@
                 "exec": [
                   "pm.test('Durum kodu 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Bakiye tutarlı', function () { pm.expect(pm.response.json().isConsistent).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6b) Stok hareket geçmişi (fiş numaralarıyla)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/stocks/{{stockId}}/transactions?pageNumber=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stocks", "{{stockId}}", "transactions"],
+              "query": [
+                { "key": "pageNumber", "value": "1" },
+                { "key": "pageSize", "value": "20" },
+                { "key": "direction", "value": "Out", "disabled": true },
+                { "key": "dateFrom", "value": "2026-10-01", "disabled": true }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Durum kodu 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Alış (In) ve satış (Out) hareketleri listelenir', function () { pm.expect(body.totalCount).to.eql(2); });",
+                  "pm.test('En yeni hareket satış fişidir', function () { pm.expect(body.items[0].direction).to.eql('Out'); pm.expect(body.items[0].docNo).to.match(/^SAT-/); });"
                 ]
               }
             }
@@ -1125,7 +1186,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"accountId\": \"{{accountId}}\",\n  \"stockId\": \"{{stockId}}\",\n  \"type\": \"Sale\",\n  \"series\": \"SAT\",\n  \"receiptDate\": \"2026-10-13\",\n  \"quantity\": 999,\n  \"unitPrice\": 30\n}",
+              "raw": "{\n  \"accountId\": \"{{accountId}}\",\n  \"stockId\": \"{{stockId}}\",\n  \"type\": \"Sale\",\n  \"receiptSeriesId\": \"{{saleSeriesId}}\",\n  \"receiptDate\": \"2026-10-13\",\n  \"quantity\": 999,\n  \"unitPrice\": 30\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1244,7 +1305,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"accountId\": \"{{accountId}}\",\n  \"stockId\": \"{{stockId}}\",\n  \"type\": \"Sale\",\n  \"series\": \"SAT\",\n  \"receiptDate\": \"2026-10-13\",\n  \"quantity\": -1,\n  \"unitPrice\": 0\n}",
+              "raw": "{\n  \"accountId\": \"{{accountId}}\",\n  \"stockId\": \"{{stockId}}\",\n  \"type\": \"Sale\",\n  \"receiptSeriesId\": \"{{saleSeriesId}}\",\n  \"receiptDate\": \"2026-10-13\",\n  \"quantity\": -1,\n  \"unitPrice\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"

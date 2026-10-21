@@ -56,15 +56,9 @@ public class UserService(AppDbContext db, IMapper mapper, ICurrentUser currentUs
         if (await db.Users.IgnoreQueryFilters().AnyAsync(x => !x.IsDeleted && EF.Functions.ILike(x.Username, usernameMatch), ct))
             throw new ConflictException($"'{username}' kullanıcı adı zaten kullanılıyor.");
 
-        var entity = new User
-        {
-            Username = username,
-            Email = request.Email.Trim(),
-            PasswordHash = PasswordHelper.Hash(request.Password),
-            Role = request.Role,
-            CompanyId = request.Role == UserRole.Admin ? null : request.CompanyId,
-            IsActive = true
-        };
+        var entity = mapper.Map<User>(request); // Admin rolünde CompanyId eşleme sırasında boşaltılır
+        entity.PasswordHash = PasswordHelper.Hash(request.Password);
+        entity.IsActive = true;
 
         db.Users.Add(entity);
         await db.SaveChangesAsync(ct);
@@ -78,10 +72,7 @@ public class UserService(AppDbContext db, IMapper mapper, ICurrentUser currentUs
 
         await ValidateRoleAndCompanyAsync(request.Role, request.CompanyId, ct);
 
-        entity.Email = request.Email.Trim();
-        entity.Role = request.Role;
-        entity.CompanyId = request.Role == UserRole.Admin ? null : request.CompanyId;
-        entity.IsActive = request.IsActive;
+        mapper.Map(request, entity);
 
         if (!string.IsNullOrWhiteSpace(request.NewPassword))
             entity.PasswordHash = PasswordHelper.Hash(request.NewPassword);

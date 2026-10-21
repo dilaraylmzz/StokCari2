@@ -79,13 +79,8 @@ public class AccountService(AppDbContext db, IMapper mapper, ICurrentUser user, 
         if (await db.Accounts.AnyAsync(x => x.CompanyId == companyId && x.Code == code, ct))
             throw new ConflictException($"'{code}' kodlu bir cari zaten var.");
 
-        var entity = new Account
-        {
-            CompanyId = companyId,
-            Code = code,
-            Balance = 0 // bakiye yalnızca onaylı fişlerle değişir
-        };
-        Apply(entity, request);
+        var entity = mapper.Map<Account>(request);
+        entity.Balance = 0; // bakiye yalnızca onaylı fişlerle değişir
 
         db.Accounts.Add(entity);
         await db.SaveChangesAsync(ct);
@@ -105,8 +100,7 @@ public class AccountService(AppDbContext db, IMapper mapper, ICurrentUser user, 
             await db.Accounts.AnyAsync(x => x.CompanyId == entity.CompanyId && x.Code == code && x.Id != id, ct))
             throw new ConflictException($"'{code}' kodlu bir cari zaten var.");
 
-        entity.Code = code;
-        Apply(entity, request);
+        mapper.Map(request, entity);
 
         try
         {
@@ -156,15 +150,5 @@ public class AccountService(AppDbContext db, IMapper mapper, ICurrentUser user, 
             CalculatedBalance = calculated,
             IsConsistent = account.Balance == calculated
         };
-    }
-
-    private static void Apply(Account entity, AccountRequest r)
-    {
-        entity.Name = r.Name.Trim();
-        entity.Type = r.Type;
-        entity.TaxNumber = r.TaxNumber?.Trim();
-        entity.Phone = r.Phone?.Trim();
-        entity.Email = r.Email?.Trim();
-        entity.Address = r.Address?.Trim();
     }
 }

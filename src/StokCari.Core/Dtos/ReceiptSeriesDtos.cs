@@ -3,7 +3,8 @@ using StokCari.Core.Enums;
 
 namespace StokCari.Core.Dtos;
 
-public sealed record ReceiptSeriesDto(string Series, ReceiptType Type, int LastNumber);
+/// <summary>Id, fiş oluştururken ReceiptSeriesId olarak gönderilir.</summary>
+public sealed record ReceiptSeriesDto(Guid Id, string Series, ReceiptType Type, int LastNumber);
 
 public sealed class CreateReceiptSeriesRequest
 {

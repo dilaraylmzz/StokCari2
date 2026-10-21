@@ -5,4 +5,7 @@
     <Project Path="src/StokCari.Data/StokCari.Data.csproj" />
     <Project Path="src/StokCari.Services/StokCari.Services.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StokCari.Tests/StokCari.Tests.csproj" />
+  </Folder>
 </Solution>

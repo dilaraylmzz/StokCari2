@@ -66,6 +66,7 @@ public interface IStockService
     Task<StockDto> UpdateAsync(Guid id, StockRequest request, CancellationToken ct);
     Task DeleteAsync(Guid id, CancellationToken ct);
     Task<BalanceCheckDto> CheckBalanceAsync(Guid id, CancellationToken ct);
+    Task<PagedResult<StockTransactionDto>> ListTransactionsAsync(Guid id, StockTransactionQuery query, CancellationToken ct);
 }
 
 public interface IAccountService

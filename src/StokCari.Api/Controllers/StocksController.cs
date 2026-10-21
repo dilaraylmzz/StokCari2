@@ -42,4 +42,13 @@ public class StocksController(IStockService service) : ControllerBase
     [HttpGet("{id:guid}/balance-check")]
     public async Task<ActionResult<BalanceCheckDto>> CheckBalance(Guid id, CancellationToken ct) =>
         Ok(await service.CheckBalanceAsync(id, ct));
+
+    /// <summary>
+    /// Stoğun hareket geçmişi (en yeni önce): her giriş/çıkışın tarihi, yönü, miktarı ve hareketi üreten fiş (DocNo).
+    /// Yalnızca geçerli hareketler listelenir; iptal edilen fişlerin hareketleri görünmez. Filtre: direction, dateFrom, dateTo.
+    /// </summary>
+    [HttpGet("{id:guid}/transactions")]
+    public async Task<ActionResult<PagedResult<StockTransactionDto>>> Transactions(
+        Guid id, [FromQuery] StockTransactionQuery query, CancellationToken ct) =>
+        Ok(await service.ListTransactionsAsync(id, query, ct));
 }

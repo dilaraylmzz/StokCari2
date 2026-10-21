@@ -80,15 +80,8 @@ public class StockService(AppDbContext db, IMapper mapper, ICurrentUser user, IC
         if (await db.Stocks.AnyAsync(x => x.CompanyId == companyId && x.Code == code, ct))
             throw new ConflictException($"'{code}' kodlu bir stok zaten var.");
 
-        var entity = new Stock
-        {
-            CompanyId = companyId,
-            Code = code,
-            Name = request.Name.Trim(),
-            Unit = request.Unit.Trim(),
-            UnitPrice = request.UnitPrice,
-            Balance = 0 // bakiye yalnızca onaylı fişlerle değişir
-        };
+        var entity = mapper.Map<Stock>(request);
+        entity.Balance = 0; // bakiye yalnızca onaylı fişlerle değişir
 
         db.Stocks.Add(entity);
         await db.SaveChangesAsync(ct);
@@ -108,10 +101,7 @@ public class StockService(AppDbContext db, IMapper mapper, ICurrentUser user, IC
             await db.Stocks.AnyAsync(x => x.CompanyId == entity.CompanyId && x.Code == code && x.Id != id, ct))
             throw new ConflictException($"'{code}' kodlu bir stok zaten var.");
 
-        entity.Code = code;
-        entity.Name = request.Name.Trim();
-        entity.Unit = request.Unit.Trim();
-        entity.UnitPrice = request.UnitPrice;
+        mapper.Map(request, entity);
 
         try
         {
@@ -161,5 +151,45 @@ public class StockService(AppDbContext db, IMapper mapper, ICurrentUser user, IC
             CalculatedBalance = calculated,
             IsConsistent = stock.Balance == calculated
         };
+    }
+
+    /// <summary>
+    /// Stoğun hareket geçmişi: hangi fişle, hangi yönde, ne kadar değiştiği. En yeni hareket önce gelir.
+    /// Yalnızca geçerli hareketler listelenir (bakiye kontrolüyle aynı kural); iptal edilen fişlerin hareketleri görünmez.
+    /// </summary>
+    public async Task<PagedResult<StockTransactionDto>> ListTransactionsAsync(Guid id, StockTransactionQuery q, CancellationToken ct)
+    {
+        // Global query filter: başka şirketin veya silinmiş stoğun geçmişi istenirse 404 döner.
+        if (!await db.Stocks.AnyAsync(x => x.Id == id, ct))
+            throw new NotFoundException("Stok bulunamadı.");
+
+        var trans = db.EffectiveStockTrans().AsNoTracking().Where(t => t.StockId == id);
+
+        if (q.Direction.HasValue) trans = trans.Where(t => t.Direction == q.Direction.Value);
+        if (q.DateFrom.HasValue) trans = trans.Where(t => t.TransDate >= q.DateFrom.Value);
+        if (q.DateTo.HasValue) trans = trans.Where(t => t.TransDate <= q.DateTo.Value);
+
+        // Fiş numarası için fişle birleştirilir; fişsiz hareketlerde fiş alanları boş kalır (left join).
+        var query =
+            from t in trans
+            join r in db.Receipts on t.ReceiptId equals r.Id into receipts
+            from r in receipts.DefaultIfEmpty()
+            orderby t.TransDate descending, t.CreatedAt descending, t.Id descending
+            select new StockTransactionDto
+            {
+                Id = t.Id,
+                TransDate = t.TransDate,
+                Direction = t.Direction,
+                Quantity = t.Quantity,
+                ReceiptId = t.ReceiptId,
+                DocNo = r != null ? r.DocNo : null,
+                ReceiptType = r != null ? r.Type : null,
+                CreatedAt = t.CreatedAt
+            };
+
+        var total = await query.CountAsync(ct);
+        var items = await query.Page(q).ToListAsync(ct);
+
+        return new PagedResult<StockTransactionDto>(items, total, q.PageNumber, q.PageSize);
     }
 }

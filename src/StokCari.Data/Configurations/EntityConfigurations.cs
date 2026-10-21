@@ -131,13 +131,14 @@ public class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
 
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
-        b.Property(x => x.Series).HasMaxLength(10).IsRequired();
+        b.Property(x => x.DocNo).HasMaxLength(30).IsRequired();
         b.Property(x => x.Quantity).HasPrecision(18, 3);
         b.Property(x => x.UnitPrice).HasPrecision(18, 2);
         b.Property(x => x.TotalAmount).HasPrecision(18, 2);
         b.Property(x => x.Description).HasMaxLength(500);
 
-        b.HasIndex(x => new { x.CompanyId, x.Series, x.Number }).IsUnique().HasFilter(ConfigurationHelpers.NotDeleted).HasDatabaseName("ux_receipts_company_series_number");
+        b.HasIndex(x => new { x.CompanyId, x.ReceiptSeriesId, x.Number }).IsUnique().HasFilter(ConfigurationHelpers.NotDeleted).HasDatabaseName("ux_receipts_company_series_number");
+        b.HasIndex(x => new { x.CompanyId, x.DocNo }).HasDatabaseName("ix_receipts_company_doc_no");
         b.HasIndex(x => new { x.CompanyId, x.ReceiptDate }).HasDatabaseName("ix_receipts_company_date");
         b.HasIndex(x => new { x.CompanyId, x.AccountId }).HasDatabaseName("ix_receipts_company_account");
         b.HasIndex(x => x.StockId).HasDatabaseName("ix_receipts_stock");
@@ -145,6 +146,7 @@ public class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Stock>().WithMany().HasForeignKey(x => x.StockId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ReceiptSeries>().WithMany().HasForeignKey(x => x.ReceiptSeriesId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.ApprovedBy).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CancelledBy).OnDelete(DeleteBehavior.Restrict);
     }
@@ -166,7 +168,7 @@ public class StockTransConfiguration : IEntityTypeConfiguration<StockTrans>
 
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Stock>().WithMany().HasForeignKey(x => x.StockId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Receipt>().WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Receipt>().WithMany().HasForeignKey(x => x.ReceiptId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

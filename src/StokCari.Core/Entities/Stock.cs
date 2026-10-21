@@ -3,6 +3,7 @@ namespace StokCari.Core.Entities;
 public class Stock : BaseEntity, ITenantEntity
 {
     public Guid CompanyId { get; set; }
+    //fişid? bunu ekle
     public string Code { get; set; } = default!;
     public string Name { get; set; } = default!;
     public string Unit { get; set; } = default!;

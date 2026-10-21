@@ -74,6 +74,7 @@ namespace StokCari.Data.Migrations
                     id = table.Column<Guid>(type: "uuid", nullable: false),
                     company_id = table.Column<Guid>(type: "uuid", nullable: false),
                     series = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     last_number = table.Column<int>(type: "integer", nullable: false),
                     xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
                 },
@@ -160,8 +161,9 @@ namespace StokCari.Data.Migrations
                     stock_id = table.Column<Guid>(type: "uuid", nullable: false),
                     type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    series = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    receipt_series_id = table.Column<Guid>(type: "uuid", nullable: false),
                     number = table.Column<int>(type: "integer", nullable: false),
+                    doc_no = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
                     receipt_date = table.Column<DateOnly>(type: "date", nullable: false),
                     quantity = table.Column<decimal>(type: "numeric(18,3)", precision: 18, scale: 3, nullable: false),
                     unit_price = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
@@ -194,6 +196,12 @@ namespace StokCari.Data.Migrations
                         name: "FK_receipts_companies_company_id",
                         column: x => x.company_id,
                         principalTable: "companies",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_receipts_receipt_series_receipt_series_id",
+                        column: x => x.receipt_series_id,
+                        principalTable: "receipt_series",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
@@ -342,6 +350,11 @@ namespace StokCari.Data.Migrations
                 column: "cancelled_by");
 
             migrationBuilder.CreateIndex(
+                name: "IX_receipts_receipt_series_id",
+                table: "receipts",
+                column: "receipt_series_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_receipts_company_account",
                 table: "receipts",
                 columns: new[] { "company_id", "account_id" });
@@ -352,6 +365,11 @@ namespace StokCari.Data.Migrations
                 columns: new[] { "company_id", "receipt_date" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_receipts_company_doc_no",
+                table: "receipts",
+                columns: new[] { "company_id", "doc_no" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_receipts_stock",
                 table: "receipts",
                 column: "stock_id");
@@ -359,7 +377,7 @@ namespace StokCari.Data.Migrations
             migrationBuilder.CreateIndex(
                 name: "ux_receipts_company_series_number",
                 table: "receipts",
-                columns: new[] { "company_id", "series", "number" },
+                columns: new[] { "company_id", "receipt_series_id", "number" },
                 unique: true,
                 filter: "is_deleted = false");
 
@@ -405,9 +423,6 @@ namespace StokCari.Data.Migrations
                 name: "act_trans");
 
             migrationBuilder.DropTable(
-                name: "receipt_series");
-
-            migrationBuilder.DropTable(
                 name: "stock_trans");
 
             migrationBuilder.DropTable(
@@ -415,6 +430,9 @@ namespace StokCari.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "accounts");
+
+            migrationBuilder.DropTable(
+                name: "receipt_series");
 
             migrationBuilder.DropTable(
                 name: "stocks");

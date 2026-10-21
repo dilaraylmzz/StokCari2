@@ -17,28 +17,26 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
 
     public async Task<PagedResult<ReceiptDto>> ListAsync(ReceiptListQuery q, CancellationToken ct)
     {
-        
-        
-        
         var query = db.Receipts.AsNoTracking();
 
         if (q.Status.HasValue) query = query.Where(x => x.Status == q.Status.Value);
         if (q.Type.HasValue) query = query.Where(x => x.Type == q.Type.Value);
         if (q.AccountId.HasValue) query = query.Where(x => x.AccountId == q.AccountId.Value);
         if (q.StockId.HasValue) query = query.Where(x => x.StockId == q.StockId.Value);
+        if (q.ReceiptSeriesId.HasValue) query = query.Where(x => x.ReceiptSeriesId == q.ReceiptSeriesId.Value);
         if (q.DateFrom.HasValue) query = query.Where(x => x.ReceiptDate >= q.DateFrom.Value);
         if (q.DateTo.HasValue) query = query.Where(x => x.ReceiptDate <= q.DateTo.Value);
 
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
             var p = SearchHelper.Pattern(q.Search.Trim());
-            query = query.Where(x => EF.Functions.ILike(x.Series, p) || (x.Description != null && EF.Functions.ILike(x.Description, p)));
+            query = query.Where(x => EF.Functions.ILike(x.DocNo, p) || (x.Description != null && EF.Functions.ILike(x.Description, p)));
         }
 
         query = (q.SortBy?.ToLowerInvariant(), q.Desc) switch
         {
-            ("number", false) => query.OrderBy(x => x.Series).ThenBy(x => x.Number).ThenBy(x => x.Id),
-            ("number", true) => query.OrderByDescending(x => x.Series).ThenByDescending(x => x.Number).ThenBy(x => x.Id),
+            ("number", false) => query.OrderBy(x => x.ReceiptSeriesId).ThenBy(x => x.Number).ThenBy(x => x.Id),
+            ("number", true) => query.OrderByDescending(x => x.ReceiptSeriesId).ThenByDescending(x => x.Number).ThenBy(x => x.Id),
             ("total", false) => query.OrderBy(x => x.TotalAmount).ThenBy(x => x.Id),
             ("total", true) => query.OrderByDescending(x => x.TotalAmount).ThenBy(x => x.Id),
             ("date", false) => query.OrderBy(x => x.ReceiptDate).ThenBy(x => x.Number).ThenBy(x => x.Id),
@@ -69,7 +67,7 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
 
         await ValidateReferencesAsync(request.AccountId, request.StockId, request.ReceiptDate, ct);
 
-        var series = request.Series.Trim().ToUpperInvariant();
+        var seriesId = request.ReceiptSeriesId!.Value; // [Required] doğrulamasından geçtiği için null olamaz
 
         // Numara sayacı ile fiş aynı SaveChanges'te (tek transaction) kaydedilir: fiş kaydedilemezse numara da harcanmaz.
         // Aynı seriye eşzamanlı istek gelirse sayaç çakışır; değişiklikler bırakılıp birkaç kez yeniden denenir.
@@ -78,23 +76,14 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
 
         for (var attempt = 1; ; attempt++)
         {
-            var number = await NextNumberAsync(companyId, series, request.Type, ct);
+            var (series, number) = await NextNumberAsync(companyId, seriesId, request.Type, ct);
 
-            entity = new Receipt
-            {
-                CompanyId = companyId,
-                AccountId = request.AccountId,
-                StockId = request.StockId,
-                Type = request.Type,
-                Status = ReceiptStatus.Draft,
-                Series = series,
-                Number = number,
-                ReceiptDate = request.ReceiptDate,
-                Quantity = request.Quantity,
-                UnitPrice = request.UnitPrice,
-                TotalAmount = CalculateTotal(request.Quantity, request.UnitPrice),
-                Description = request.Description?.Trim()
-            };
+            // İstekteki alanlar (cari, stok, tür, seri, tarih, miktar, fiyat, açıklama) eşlenir; gerisi iş kuralıdır.
+            entity = mapper.Map<Receipt>(request);
+            entity.Status = ReceiptStatus.Draft;
+            entity.Number = number;
+            entity.DocNo = $"{series}-{number}";
+            entity.TotalAmount = CalculateTotal(entity.Quantity, entity.UnitPrice);
 
             db.Receipts.Add(entity);
 
@@ -105,7 +94,7 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
             }
             catch (DbUpdateException ex) when (IsSeriesConflict(ex) && attempt < maxAttempts)
             {
-                logger.LogWarning("Fiş numarası çakışması, yeniden deneniyor {Series} (deneme {Attempt})", series, attempt);
+                logger.LogWarning("Fiş numarası çakışması, yeniden deneniyor {ReceiptSeriesId} (deneme {Attempt})", seriesId, attempt);
                 db.ChangeTracker.Clear();
             }
             catch (DbUpdateException ex) when (IsSeriesConflict(ex))
@@ -114,7 +103,7 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
             }
         }
 
-        logger.LogInformation("Taslak fiş oluşturuldu {ReceiptId} {Series}-{Number}", entity.Id, entity.Series, entity.Number);
+        logger.LogInformation("Taslak fiş oluşturuldu {ReceiptId} {DocNo}", entity.Id, entity.DocNo);
         return await ToDtoAsync(entity, ct);
     }
 
@@ -128,14 +117,9 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
 
         await ValidateReferencesAsync(request.AccountId, request.StockId, request.ReceiptDate, ct);
 
-        // Tür değiştirilemez: seri ve numara türe bağlıdır. Tür yanlışsa taslak silinip doğru seriyle yeniden oluşturulur.
-        entity.AccountId = request.AccountId;
-        entity.StockId = request.StockId;
-        entity.ReceiptDate = request.ReceiptDate;
-        entity.Quantity = request.Quantity;
-        entity.UnitPrice = request.UnitPrice;
-        entity.TotalAmount = CalculateTotal(request.Quantity, request.UnitPrice);
-        entity.Description = request.Description?.Trim();
+        // Tür, seri ve numara istekte yoktur, bu yüzden eşleme onlara dokunmaz (seri ve numara türe bağlıdır).
+        mapper.Map(request, entity);
+        entity.TotalAmount = CalculateTotal(entity.Quantity, entity.UnitPrice);
 
         await db.SaveChangesAsync(ct);
         return await ToDtoAsync(entity, ct);
@@ -318,23 +302,24 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
     }
 
     /// <summary>
-    /// Şirketin tanımlı serisinden sıradaki numarayı sayaç kaydına yazar (henüz kaydetmez; fişle aynı SaveChanges'te kaydedilir).
-    /// Seri tanımlı olmalı ve fişin türüne ait olmalıdır (satış fişi yalnızca satış serisiyle kesilir).
+    /// Seçilen serinin sayacını bir artırır (henüz kaydetmez; fişle aynı SaveChanges'te kaydedilir) ve
+    /// belge numarası üretmek için seri adını ve yeni numarayı döndürür.
+    /// Seri şirkete ait olmalı ve fişin türüyle aynı türde olmalıdır (satış fişi yalnızca satış serisiyle kesilir).
     /// Eşzamanlılık: sayaç xmin ile korunur; çakışmada CreateAsync işlemi baştan dener.
     /// </summary>
-    private async Task<int> NextNumberAsync(Guid companyId, string series, ReceiptType type, CancellationToken ct)
+    private async Task<(string Series, int Number)> NextNumberAsync(Guid companyId, Guid seriesId, ReceiptType type, CancellationToken ct)
     {
         var counter = await db.ReceiptSeries
-            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Series == series, ct);
+            .FirstOrDefaultAsync(x => x.Id == seriesId && x.CompanyId == companyId, ct);
 
         if (counter is null)
-            throw new BadRequestException($"'{series}' serisi şirket için tanımlı değil. Önce şirket serileri arasına eklenmelidir.");
+            throw new BadRequestException("Seçilen fiş serisi bulunamadı. Şirket için tanımlı serilerden biri seçilmelidir.");
 
         if (counter.Type != type)
-            throw new BadRequestException($"'{series}' serisi {counter.Type} fişleri için tanımlı; {type} fişinde kullanılamaz.");
+            throw new BadRequestException($"'{counter.Series}' serisi {counter.Type} fişleri için tanımlı; {type} fişinde kullanılamaz.");
 
         counter.LastNumber++;
-        return counter.LastNumber;
+        return (counter.Series, counter.LastNumber);
     }
 
     /// <summary>Bakiyesi değişen stok ve cari kartlarının cache kayıtlarını siler. Commit'ten SONRA çağrılmalıdır.</summary>

@@ -289,6 +289,12 @@ namespace StokCari.Data.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<string>("DocNo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("doc_no");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
@@ -306,11 +312,9 @@ namespace StokCari.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("receipt_date");
 
-                    b.Property<string>("Series")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("series");
+                    b.Property<Guid>("ReceiptSeriesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receipt_series_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -354,16 +358,21 @@ namespace StokCari.Data.Migrations
 
                     b.HasIndex("CancelledBy");
 
+                    b.HasIndex("ReceiptSeriesId");
+
                     b.HasIndex("StockId")
                         .HasDatabaseName("ix_receipts_stock");
 
                     b.HasIndex("CompanyId", "AccountId")
                         .HasDatabaseName("ix_receipts_company_account");
 
+                    b.HasIndex("CompanyId", "DocNo")
+                        .HasDatabaseName("ix_receipts_company_doc_no");
+
                     b.HasIndex("CompanyId", "ReceiptDate")
                         .HasDatabaseName("ix_receipts_company_date");
 
-                    b.HasIndex("CompanyId", "Series", "Number")
+                    b.HasIndex("CompanyId", "ReceiptSeriesId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ux_receipts_company_series_number")
                         .HasFilter("is_deleted = false");
@@ -688,6 +697,12 @@ namespace StokCari.Data.Migrations
                     b.HasOne("StokCari.Core.Entities.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("StokCari.Core.Entities.ReceiptSeries", null)
+                        .WithMany()
+                        .HasForeignKey("ReceiptSeriesId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

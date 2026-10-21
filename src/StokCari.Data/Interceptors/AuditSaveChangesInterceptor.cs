@@ -6,6 +6,7 @@ using StokCari.Core.Interfaces;
 namespace StokCari.Data.Interceptors;
 
 /// <summary>
+/// - Şirkete ait yeni kayıtların CompanyId alanını istek sahibinin şirketiyle doldurur.
 /// - Oluşturma/güncelleme denetim alanlarını doldurur.
 /// - Silme isteğini soft delete'e çevirir (is_deleted, deleted_at, deleted_by).
 /// - Hareket tablolarının (ledger) güncellenmesini ve silinmesini engeller (salt eklenir).
@@ -38,6 +39,13 @@ public class AuditSaveChangesInterceptor(ICurrentUser currentUser) : SaveChanges
             {
                 throw new InvalidOperationException(
                     "Hareket kayıtları (stock_trans, act_trans) salt eklenir; güncellenemez ve silinemez.");
+            }
+
+            // Şirkete ait yeni kayıt şirketsiz geldiyse istek sahibinin şirketi yazılır (User: token, Admin: X-Company-Id).
+            // Şirketi zaten belirlenmiş kayıtlara (ör. fişin şirketini alan hareketler, seed verisi) dokunulmaz.
+            if (entry.State == EntityState.Added && entry.Entity is ITenantEntity { CompanyId: var companyId } tenant && companyId == Guid.Empty)
+            {
+                tenant.CompanyId = currentUser.RequireCompanyId();
             }
 
             if (entry.State == EntityState.Added && entry.Entity is ICreationAudit created)

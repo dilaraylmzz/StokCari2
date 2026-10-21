@@ -1,3 +1,5 @@
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using StokCari.Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using StokCari.Core.Dtos;
@@ -8,7 +10,7 @@ using StokCari.Data;
 
 namespace StokCari.Services.Implementations;
 
-public sealed class ReceiptSeriesService(AppDbContext db, ICurrentUser user) : IReceiptSeriesService
+public sealed class ReceiptSeriesService(AppDbContext db, IMapper mapper, ICurrentUser user) : IReceiptSeriesService
 {
     public async Task<IReadOnlyList<ReceiptSeriesDto>> ListAsync(ReceiptType? type, CancellationToken ct)
     {
@@ -21,19 +23,20 @@ public sealed class ReceiptSeriesService(AppDbContext db, ICurrentUser user) : I
 
         return await query
             .OrderBy(x => x.Type).ThenBy(x => x.Series)
-            .Select(x => new ReceiptSeriesDto(x.Series, x.Type, x.LastNumber))
+            .ProjectTo<ReceiptSeriesDto>(mapper.ConfigurationProvider)
             .ToListAsync(ct);
     }
 
     public async Task<ReceiptSeriesDto> CreateAsync(CreateReceiptSeriesRequest request, CancellationToken ct)
     {
         var companyId = user.RequireCompanyId();
-        var series = request.Series.Trim().ToUpperInvariant();
+        var counter = mapper.Map<ReceiptSeries>(request); // seri adı büyük harfe çevrilir
+        counter.LastNumber = 0;
+        var series = counter.Series;
 
         if (await db.ReceiptSeries.AnyAsync(x => x.CompanyId == companyId && x.Series == series, ct))
             throw new ConflictException($"'{series}' serisi bu şirkette zaten tanımlı.");
 
-        var counter = new ReceiptSeries { CompanyId = companyId, Series = series, Type = request.Type, LastNumber = 0 };
         db.ReceiptSeries.Add(counter);
 
         try
@@ -46,6 +49,6 @@ public sealed class ReceiptSeriesService(AppDbContext db, ICurrentUser user) : I
             throw new ConflictException($"'{series}' serisi bu şirkette zaten tanımlı.");
         }
 
-        return new ReceiptSeriesDto(counter.Series, counter.Type, counter.LastNumber);
+        return mapper.Map<ReceiptSeriesDto>(counter);
     }
 }

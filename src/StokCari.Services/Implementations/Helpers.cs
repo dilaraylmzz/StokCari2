@@ -29,6 +29,11 @@ internal static class SearchHelper
 
 internal static class PagingExtensions
 {
-    public static IQueryable<T> Page<T>(this IQueryable<T> query, PagedQuery q) =>
-        query.Skip((q.PageNumber - 1) * q.PageSize).Take(q.PageSize);
+    public static IQueryable<T> Page<T>(this IQueryable<T> query, PagedQuery q)
+    {
+        var skip = (long)(q.PageNumber - 1) * q.PageSize;
+        var safeSkip = (int)Math.Min(skip, int.MaxValue);
+
+        return query.Skip(safeSkip).Take(q.PageSize);
+    }
 }

@@ -49,13 +49,7 @@ public class CompanyService(AppDbContext db, IMapper mapper) : ICompanyService
         if (await CodeExistsAsync(code, excludeId: null, ct))
             throw new ConflictException($"'{code}' kodlu bir şirket zaten var.");
 
-        var entity = new Company
-        {
-            Code = code,
-            Name = request.Name.Trim(),
-            TaxNumber = request.TaxNumber?.Trim(),
-            IsActive = request.IsActive
-        };
+        var entity = mapper.Map<Company>(request);
 
         db.Companies.Add(entity);
         await db.SaveChangesAsync(ct);
@@ -71,10 +65,7 @@ public class CompanyService(AppDbContext db, IMapper mapper) : ICompanyService
         if (code != entity.Code && await CodeExistsAsync(code, excludeId: id, ct))
             throw new ConflictException($"'{code}' kodlu bir şirket zaten var.");
 
-        entity.Code = code;
-        entity.Name = request.Name.Trim();
-        entity.TaxNumber = request.TaxNumber?.Trim();
-        entity.IsActive = request.IsActive;
+        mapper.Map(request, entity);
 
         await db.SaveChangesAsync(ct);
         return mapper.Map<CompanyDto>(entity);
