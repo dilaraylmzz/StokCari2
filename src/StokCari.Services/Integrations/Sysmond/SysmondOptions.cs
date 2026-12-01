@@ -1,0 +1,39 @@
+using StokCari.Core.Exceptions;
+
+namespace StokCari.Services.Integrations.Sysmond;
+
+/// <summary>
+/// "Sysmond" yapılandırma bölümü. ApiOrigin ve TimeoutSeconds appsettings'te; PartnerSecret, ClientId ve ClientSecret
+/// yalnızca user-secrets veya ortam değişkeninde (Sysmond__ClientSecret gibi) tutulur, repoya konmaz.
+/// </summary>
+public sealed class SysmondOptions
+{
+    public const string SectionName = "Sysmond";
+
+    /// <summary>API kök adresi (ör. https://sandbox.sysmondax.com). Dokümantasyonun /integration/ yolu API kökü değildir.</summary>
+    public string ApiOrigin { get; set; } = "";
+
+    /// <summary>Teknik partner kimliği.</summary>
+    public string PartnerSecret { get; set; } = "";
+
+    /// <summary>Partnerin eklendiği müşteri şirketine ait istemci kimliği.</summary>
+    public string ClientId { get; set; } = "";
+
+    public string ClientSecret { get; set; } = "";
+
+    public int TimeoutSeconds { get; set; } = 15;
+
+    /// <summary>Eksik ayar varsa istek atılmadan hata verir. Mesajda yalnızca eksik ayarın adı geçer, değeri geçmez.</summary>
+    public void EnsureConfigured()
+    {
+        var missing = new List<string>();
+        if (!Uri.TryCreate(ApiOrigin, UriKind.Absolute, out var origin) || origin.Scheme != Uri.UriSchemeHttps)
+            missing.Add($"{SectionName}:ApiOrigin (https)");
+        if (string.IsNullOrWhiteSpace(PartnerSecret)) missing.Add($"{SectionName}:PartnerSecret");
+        if (string.IsNullOrWhiteSpace(ClientId)) missing.Add($"{SectionName}:ClientId");
+        if (string.IsNullOrWhiteSpace(ClientSecret)) missing.Add($"{SectionName}:ClientSecret");
+
+        if (missing.Count > 0)
+            throw new ServiceUnavailableException($"SysmondAX entegrasyonu yapılandırılmamış. Eksik ayar: {string.Join(", ", missing)}.");
+    }
+}

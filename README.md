@@ -156,7 +156,23 @@ Her seri tek bir fiş türüne aittir (`Sale` veya `Purchase`); böylece satış
 | Kayıt bulunamadı | 404 |
 | İş kuralı ihlali, stok yetersiz, eşzamanlılık, benzersizlik çakışması | 409 |
 | Beklenmeyen hata | 500 |
+| SysmondAX hatası / ulaşılamıyor | 502 |
+| SysmondAX entegrasyonu yapılandırılmamış | 503 |
+
+## SysmondAX entegrasyonu (bağlantı testi)
+
+Şu an yalnızca **salt okunur bağlantı testi** vardır; SysmondAX'e veri yazılmaz. `GET /api/integration/sysmond/connection-test` (Admin) sırasıyla token alır (`POST /connect/token`, `grant_type=integration_api_grant`), erişilebilir şirketleri ve aktif dönemleri listeler ve `ping` atar. Yanıttaki şirket ve dönem Id'leri ileride belge aktarımında kullanılacaktır.
+
+API adresi `Sysmond:ApiOrigin` ayarındadır (Development: sandbox). Teknik partner ve müşteri şirketi kimlik bilgileri yalnızca user-secrets'ta tutulur:
+
+```bash
+dotnet user-secrets set "Sysmond:PartnerSecret" "<partner-secret>" --project src/StokCari.Api
+dotnet user-secrets set "Sysmond:ClientId" "<client-id>" --project src/StokCari.Api
+dotnet user-secrets set "Sysmond:ClientSecret" "<client-secret>" --project src/StokCari.Api
+```
+
+Token bellekte tutulur ve süresi dolmadan yenilenir; secret ve token değerleri loglanmaz. API dokümantasyonu: https://api.sysmondax.com/integration
 
 ## Yapılandırma
 
-Gizli değerleri (`Jwt:Key`, `AutoMapper:LicenseKey`, bağlantı dizesi parolası, `Seed:AdminPassword`) repoya koymayın; user-secrets veya ortam değişkeni kullanın (ör. `Jwt__Key`, `AutoMapper__LicenseKey`, `ConnectionStrings__Default`).
+Gizli değerleri (`Jwt:Key`, `AutoMapper:LicenseKey`, bağlantı dizesi parolası, `Seed:AdminPassword`, `Sysmond:PartnerSecret`, `Sysmond:ClientId`, `Sysmond:ClientSecret`) repoya koymayın; user-secrets veya ortam değişkeni kullanın (ör. `Jwt__Key`, `AutoMapper__LicenseKey`, `ConnectionStrings__Default`, `Sysmond__ClientSecret`).

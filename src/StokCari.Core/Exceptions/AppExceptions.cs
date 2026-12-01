@@ -11,3 +11,5 @@ public class UnauthorizedException(string message) : AppException(message, 401, 
 public class ForbiddenException(string message) : AppException(message, 403, "Erişim engellendi");
 public class NotFoundException(string message) : AppException(message, 404, "Kayıt bulunamadı");
 public class ConflictException(string message) : AppException(message, 409, "İş kuralı ihlali");
+public class ExternalServiceException(string message) : AppException(message, 502, "Harici servis hatası");
+public class ServiceUnavailableException(string message) : AppException(message, 503, "Servis kullanılamıyor");

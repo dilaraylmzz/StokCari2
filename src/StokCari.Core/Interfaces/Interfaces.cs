@@ -95,3 +95,9 @@ public interface IReceiptSeriesService
     Task<IReadOnlyList<ReceiptSeriesDto>> ListAsync(ReceiptType? type, CancellationToken ct);
     Task<ReceiptSeriesDto> CreateAsync(CreateReceiptSeriesRequest request, CancellationToken ct);
 }
+
+/// <summary>SysmondAX Integration API ile entegrasyon. Şu an yalnızca salt okunur bağlantı testi vardır.</summary>
+public interface ISysmondIntegrationService
+{
+    Task<SysmondConnectionTestDto> TestConnectionAsync(CancellationToken ct);
+}

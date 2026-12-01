@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -13,6 +14,7 @@ using StokCari.Data;
 using StokCari.Data.Interceptors;
 using StokCari.Services.Caching;
 using StokCari.Services.Implementations;
+using StokCari.Services.Integrations.Sysmond;
 using StokCari.Services.Mapping;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
@@ -83,6 +85,20 @@ try
     builder.Services.AddScoped<IAccountService, AccountService>();
     builder.Services.AddScoped<IReceiptService, ReceiptService>();
     builder.Services.AddScoped<IReceiptSeriesService, ReceiptSeriesService>();
+
+    // ---------------------------------------------------------------- SysmondAX entegrasyonu
+    // Gizli değerler (PartnerSecret, ClientId, ClientSecret) user-secrets/ortam değişkeninden gelir; eksikse ilk istekte 503 döner.
+    builder.Services.Configure<SysmondOptions>(builder.Configuration.GetSection(SysmondOptions.SectionName));
+    builder.Services.AddHttpClient(SysmondTokenProvider.HttpClientName, (sp, client) =>
+    {
+        var sysmond = sp.GetRequiredService<IOptions<SysmondOptions>>().Value;
+        if (Uri.TryCreate(sysmond.ApiOrigin.TrimEnd('/') + "/", UriKind.Absolute, out var origin))
+            client.BaseAddress = origin;
+        client.Timeout = TimeSpan.FromSeconds(sysmond.TimeoutSeconds > 0 ? sysmond.TimeoutSeconds : 15);
+    });
+    builder.Services.AddSingleton<SysmondTokenProvider>();
+    builder.Services.AddScoped<SysmondApiClient>();
+    builder.Services.AddScoped<ISysmondIntegrationService, SysmondIntegrationService>();
 
     // ---------------------------------------------------------------- Hata yönetimi (RFC 7807) ve doğrulama
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
