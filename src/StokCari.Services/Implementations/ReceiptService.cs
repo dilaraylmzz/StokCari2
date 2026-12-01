@@ -30,7 +30,8 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
             var p = SearchHelper.Pattern(q.Search.Trim());
-            query = query.Where(x => EF.Functions.ILike(x.DocNo, p) || (x.Description != null && EF.Functions.ILike(x.Description, p)));
+            query = query.Where(x => (x.DocNo != null && EF.Functions.ILike(x.DocNo, p)) ||
+                                     (x.Description != null && EF.Functions.ILike(x.Description, p)));
         }
 
         query = (q.SortBy?.ToLowerInvariant(), q.Desc) switch
@@ -68,42 +69,18 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
         await ValidateReferencesAsync(request.AccountId, request.StockId, request.ReceiptDate, ct);
 
         var seriesId = request.ReceiptSeriesId!.Value; // [Required] doğrulamasından geçtiği için null olamaz
+        await GetReceiptSeriesAsync(companyId, seriesId, request.Type, ct);
 
-        // Numara sayacı ile fiş aynı SaveChanges'te (tek transaction) kaydedilir: fiş kaydedilemezse numara da harcanmaz.
-        // Aynı seriye eşzamanlı istek gelirse sayaç çakışır; değişiklikler bırakılıp birkaç kez yeniden denenir.
-        const int maxAttempts = 5;
-        Receipt entity;
+        // İstekteki alanlar eşlenir; numara ve belge numarası fiş onaylanırken atanır.
+        var entity = mapper.Map<Receipt>(request);
+        entity.ReceiptSeriesId = seriesId;
+        entity.Status = ReceiptStatus.Draft;
+        entity.TotalAmount = CalculateTotal(entity.Quantity, entity.UnitPrice);
 
-        for (var attempt = 1; ; attempt++)
-        {
-            var (series, number) = await NextNumberAsync(companyId, seriesId, request.Type, ct);
+        db.Receipts.Add(entity);
+        await db.SaveChangesAsync(ct);
 
-            // İstekteki alanlar (cari, stok, tür, seri, tarih, miktar, fiyat, açıklama) eşlenir; gerisi iş kuralıdır.
-            entity = mapper.Map<Receipt>(request);
-            entity.Status = ReceiptStatus.Draft;
-            entity.Number = number;
-            entity.DocNo = $"{series}-{number}";
-            entity.TotalAmount = CalculateTotal(entity.Quantity, entity.UnitPrice);
-
-            db.Receipts.Add(entity);
-
-            try
-            {
-                await db.SaveChangesAsync(ct);
-                break;
-            }
-            catch (DbUpdateException ex) when (IsSeriesConflict(ex) && attempt < maxAttempts)
-            {
-                logger.LogWarning("Fiş numarası çakışması, yeniden deneniyor {ReceiptSeriesId} (deneme {Attempt})", seriesId, attempt);
-                db.ChangeTracker.Clear();
-            }
-            catch (DbUpdateException ex) when (IsSeriesConflict(ex))
-            {
-                throw new ConflictException("Fiş numarası üretilemedi, lütfen tekrar deneyin.");
-            }
-        }
-
-        logger.LogInformation("Taslak fiş oluşturuldu {ReceiptId} {DocNo}", entity.Id, entity.DocNo);
+        logger.LogInformation("Taslak fiş oluşturuldu {ReceiptId}", entity.Id);
         return await ToDtoAsync(entity, ct);
     }
 
@@ -171,6 +148,14 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
         if (isSale && stock.Balance < receipt.Quantity)
             throw new ConflictException($"Stok yetersiz. Mevcut: {stock.Balance}, istenen: {receipt.Quantity}.");
 
+        // Eski sürümlerde taslak oluşturulurken numara verilmiş olabilir; mevcut numarayı koru.
+        if (receipt.Number is null || string.IsNullOrWhiteSpace(receipt.DocNo))
+        {
+            var (series, number) = await NextNumberAsync(receipt.CompanyId, receipt.ReceiptSeriesId, receipt.Type, ct);
+            receipt.Number = number;
+            receipt.DocNo = $"{series}-{number}";
+        }
+
         var stockDirection = isSale ? StockDirection.Out : StockDirection.In;
         db.StockTrans.Add(new StockTrans
         {
@@ -209,7 +194,12 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
         catch (DbUpdateConcurrencyException)
         {
             logger.LogWarning("Fiş onayı eşzamanlılık çakışması nedeniyle geri alındı {ReceiptId}", id);
-            throw new ConflictException("Stok veya cari bakiyesi başka bir işlem tarafından değiştirildi, lütfen tekrar deneyin.");
+            throw new ConflictException("Stok, cari bakiyesi veya fiş serisi başka bir işlem tarafından değiştirildi, lütfen tekrar deneyin.");
+        }
+        catch (DbUpdateException ex) when (IsSeriesConflict(ex))
+        {
+            logger.LogWarning("Fiş numarası çakışması nedeniyle onay geri alındı {ReceiptId}", id);
+            throw new ConflictException("Fiş numarası oluşturulamadı; fişi tekrar onaylamayı deneyin.");
         }
 
         logger.LogInformation("Fiş onayı tamamlandı (commit) {ReceiptId}", id);
@@ -305,9 +295,9 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
     /// Seçilen serinin sayacını bir artırır (henüz kaydetmez; fişle aynı SaveChanges'te kaydedilir) ve
     /// belge numarası üretmek için seri adını ve yeni numarayı döndürür.
     /// Seri şirkete ait olmalı ve fişin türüyle aynı türde olmalıdır (satış fişi yalnızca satış serisiyle kesilir).
-    /// Eşzamanlılık: sayaç xmin ile korunur; çakışmada CreateAsync işlemi baştan dener.
+    /// Eşzamanlılık: sayaç xmin ile korunur; çakışma onay transaction'ını geri alır.
     /// </summary>
-    private async Task<(string Series, int Number)> NextNumberAsync(Guid companyId, Guid seriesId, ReceiptType type, CancellationToken ct)
+    private async Task<ReceiptSeries> GetReceiptSeriesAsync(Guid companyId, Guid seriesId, ReceiptType type, CancellationToken ct)
     {
         var counter = await db.ReceiptSeries
             .FirstOrDefaultAsync(x => x.Id == seriesId && x.CompanyId == companyId, ct);
@@ -318,6 +308,12 @@ public class ReceiptService(AppDbContext db, IMapper mapper, ICurrentUser user, 
         if (counter.Type != type)
             throw new BadRequestException($"'{counter.Series}' serisi {counter.Type} fişleri için tanımlı; {type} fişinde kullanılamaz.");
 
+        return counter;
+    }
+
+    private async Task<(string Series, int Number)> NextNumberAsync(Guid companyId, Guid seriesId, ReceiptType type, CancellationToken ct)
+    {
+        var counter = await GetReceiptSeriesAsync(companyId, seriesId, type, ct);
         counter.LastNumber++;
         return (counter.Series, counter.LastNumber);
     }

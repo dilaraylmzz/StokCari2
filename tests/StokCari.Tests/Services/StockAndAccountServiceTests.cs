@@ -151,9 +151,9 @@ public class StockAndAccountServiceTests(DatabaseFixture fixture) : DatabaseTest
         var account = await CreateAccountAsync(tenant);
 
         var purchase = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Purchase, 10, 20, new DateOnly(2026, 10, 1));
-        await ApproveAsync(tenant, purchase.Id);
+        purchase = await ApproveAsync(tenant, purchase.Id);
         var sale = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Sale, 2, 20, new DateOnly(2026, 10, 2));
-        await ApproveAsync(tenant, sale.Id);
+        sale = await ApproveAsync(tenant, sale.Id);
 
         using var scope = Scope(tenant.User);
         var result = await scope.Stocks.ListTransactionsAsync(stock.Id, new StockTransactionQuery(), Ct);
@@ -180,9 +180,9 @@ public class StockAndAccountServiceTests(DatabaseFixture fixture) : DatabaseTest
         var account = await CreateAccountAsync(tenant);
 
         var purchase = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Purchase, 10, 20);
-        await ApproveAsync(tenant, purchase.Id);
+        purchase = await ApproveAsync(tenant, purchase.Id);
         var cancelled = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Sale, 3, 20);
-        await ApproveAsync(tenant, cancelled.Id);
+        cancelled = await ApproveAsync(tenant, cancelled.Id);
         await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Sale, 1, 20); // taslak: hareket üretmez
 
         using var scope = Scope(tenant.User);

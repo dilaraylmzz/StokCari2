@@ -123,7 +123,10 @@ public class AuthAndReceiptSeriesServiceTests(DatabaseFixture fixture) : Databas
         var tenant = await CreateTenantAsync();
         var stock = await CreateStockAsync(tenant);
         var account = await CreateAccountAsync(tenant);
-        await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Sale, 1, 10);
+        var purchase = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Purchase, 1, 10);
+        await ApproveAsync(tenant, purchase.Id);
+        var draft = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Sale, 1, 10);
+        await ApproveAsync(tenant, draft.Id);
 
         using var scope = Scope(tenant.User);
         var all = await scope.ReceiptSeries.ListAsync(null, Ct);

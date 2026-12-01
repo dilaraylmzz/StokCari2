@@ -23,7 +23,7 @@ public class MappingProfile : Profile
         CreateMap<Account, AccountDto>();
         CreateMap<ReceiptSeries, ReceiptSeriesDto>();
 
-        // Stok ve cari adları entity'de yok; ReceiptService toplu sorguyla doldurur. DocNo fişte hazır saklanır.
+        // Stok ve cari adları entity'de yok; ReceiptService toplu sorguyla doldurur. Taslak fişte DocNo boş olabilir.
         CreateMap<Receipt, ReceiptDto>()
             .ForMember(d => d.AccountName, o => o.Ignore())
             .ForMember(d => d.StockName, o => o.Ignore());
@@ -46,7 +46,7 @@ public class MappingProfile : Profile
             .ForSourceMember(s => s.CompanyId, o => o.DoNotValidate()) // aşağıdaki MapFrom ile eşleniyor
             .ForMember(d => d.CompanyId, o => o.MapFrom(s => s.Role == UserRole.Admin ? null : s.CompanyId));
 
-        // Seri, numara, belge no, durum ve toplam tutar ReceiptService'te iş kurallarıyla atanır.
+        // Numara, belge no, durum ve toplam tutar ReceiptService'te iş kurallarıyla atanır.
         CreateMap<CreateReceiptRequest, Receipt>(MemberList.Source);
         CreateMap<UpdateReceiptRequest, Receipt>(MemberList.Source);
 

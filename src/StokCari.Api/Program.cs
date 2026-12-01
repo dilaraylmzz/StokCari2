@@ -8,7 +8,6 @@ using Microsoft.OpenApi.Models;
 using Serilog;
 using StackExchange.Redis;
 using StokCari.Api.Infrastructure;
-using StokCari.Api.Middleware;
 using StokCari.Core.Interfaces;
 using StokCari.Data;
 using StokCari.Data.Interceptors;
@@ -90,17 +89,18 @@ try
     builder.Services.AddProblemDetails(options =>
         options.CustomizeProblemDetails = ctx =>
             ctx.ProblemDetails.Extensions["correlationId"] =
-                ctx.HttpContext.Items["CorrelationId"]?.ToString() ?? ctx.HttpContext.TraceIdentifier);
+                RequestCorrelation.GetId(ctx.HttpContext));
 
     builder.Services.AddControllers()
         // Enum'lar API'de sayı yerine metin olarak gelir/gider ("Sale", "Customer" ...).
         .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
         .ConfigureApiBehaviorOptions(options =>
         {
-            // Data Annotations doğrulama hataları iş kurallarına ulaşmadan 400 döner; loglanır ve correlationId eklenir.
+            // Data Annotations doğrulama hataları iş kurallarına ulaşmadan 400 döner; loglanır ve istek kimliği eklenir.
             options.InvalidModelStateResponseFactory = context =>
             {
-                var correlationId = context.HttpContext.Items["CorrelationId"]?.ToString() ?? context.HttpContext.TraceIdentifier;
+                var correlationId = RequestCorrelation.GetId(context.HttpContext);
+                RequestCorrelation.AddResponseHeader(context.HttpContext, correlationId);
                 var problem = new ValidationProblemDetails(context.ModelState)
                 {
                     Status = StatusCodes.Status400BadRequest,
@@ -110,7 +110,8 @@ try
                 problem.Extensions["correlationId"] = correlationId;
 
                 var logger = context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Validation");
-                logger.LogWarning("Doğrulama hatası {Path}: {Errors}", context.HttpContext.Request.Path, problem.Errors);
+                logger.LogWarning("Doğrulama hatası {Path}: {Errors}. CorrelationId: {CorrelationId}",
+                    context.HttpContext.Request.Path, problem.Errors, correlationId);
 
                 return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
             };
@@ -143,7 +144,6 @@ try
     var app = builder.Build();
 
     // ---------------------------------------------------------------- Middleware sırası
-    app.UseMiddleware<CorrelationIdMiddleware>();
     app.UseSerilogRequestLogging(options =>
         options.EnrichDiagnosticContext = (diagnosticContext, http) =>
         {
@@ -161,8 +161,6 @@ try
 
     app.UseAuthentication();
     app.UseAuthorization();
-    app.UseMiddleware<UserLogEnrichmentMiddleware>();
-
     app.MapControllers();
 
     // ---------------------------------------------------------------- Veritabanı hazırlığı ve seed

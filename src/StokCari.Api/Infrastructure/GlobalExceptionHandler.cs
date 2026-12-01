@@ -8,20 +8,21 @@ namespace StokCari.Api.Infrastructure;
 
 /// <summary>
 /// Tüm exception'ları RFC 7807 (Problem Details) yanıtına çevirir. Kullanıcıya iç detay sızdırılmaz;
-/// correlationId ile loglardaki tam kayıt bulunur.
+/// İstek kimliği yanıtla birlikte döndürülür.
 /// </summary>
 public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        var correlationId = httpContext.Items["CorrelationId"]?.ToString() ?? httpContext.TraceIdentifier;
+        var correlationId = RequestCorrelation.GetId(httpContext);
+        RequestCorrelation.AddResponseHeader(httpContext, correlationId);
 
         var (status, title, detail) = Map(exception);
 
         if (status >= 500)
             logger.LogError(exception, "Beklenmeyen hata. CorrelationId: {CorrelationId}", correlationId);
         else
-            logger.LogWarning("İstek reddedildi ({Status}): {Detail}", status, detail);
+            logger.LogWarning("İstek reddedildi ({Status}): {Detail}. CorrelationId: {CorrelationId}", status, detail, correlationId);
 
         var problem = new ProblemDetails
         {

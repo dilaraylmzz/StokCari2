@@ -290,7 +290,6 @@ namespace StokCari.Data.Migrations
                         .HasColumnName("description");
 
                     b.Property<string>("DocNo")
-                        .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("doc_no");
@@ -299,7 +298,7 @@ namespace StokCari.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
-                    b.Property<int>("Number")
+                    b.Property<int?>("Number")
                         .HasColumnType("integer")
                         .HasColumnName("number");
 

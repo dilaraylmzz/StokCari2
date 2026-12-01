@@ -11,21 +11,28 @@ public class ReceiptServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
     // ---------------------------------------------------------------- Oluşturma
 
     [Fact]
-    public async Task Create_NumbersReceiptsSequentiallyPerSeries_AndStartsAsDraft()
+    public async Task Create_DraftsHaveNoNumber_AndApprovalNumbersPerSeries()
     {
         var tenant = await CreateTenantAsync();
         var stock = await CreateStockAsync(tenant);
         var account = await CreateAccountAsync(tenant);
 
-        var first = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Purchase, 1, 10);
-        var second = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Purchase, 1, 10);
-        var sale = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Sale, 1, 10);
+        var firstDraft = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Purchase, 1, 10);
+        var secondDraft = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Purchase, 1, 10);
+        var saleDraft = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Sale, 1, 10);
+
+        Assert.Null(firstDraft.Number);
+        Assert.Null(firstDraft.DocNo);
+        Assert.Equal(ReceiptStatus.Draft, firstDraft.Status);
+
+        var first = await ApproveAsync(tenant, firstDraft.Id);
+        var second = await ApproveAsync(tenant, secondDraft.Id);
+        var sale = await ApproveAsync(tenant, saleDraft.Id);
 
         Assert.Equal(1, first.Number);
         Assert.Equal(2, second.Number);
         Assert.Equal($"{PurchaseSeries}-2", second.DocNo);
         Assert.Equal(1, sale.Number); // her seri kendi sayacını kullanır
-        Assert.Equal(ReceiptStatus.Draft, first.Status);
         Assert.Equal(account.Name, first.AccountName);
         Assert.Equal(stock.Name, first.StockName);
     }
@@ -72,7 +79,7 @@ public class ReceiptServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
     }
 
     [Fact]
-    public async Task Create_WithEmptyAccountOrStock_ThrowsBadRequest()
+    public async Task Create_WithEmptyAccount_ThrowsBadRequest()
     {
         var tenant = await CreateTenantAsync();
         var stock = await CreateStockAsync(tenant);
@@ -110,16 +117,24 @@ public class ReceiptServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
     }
 
     [Fact]
-    public async Task Create_LinksSeriesById_AndBuildsDocNoFromSeriesName()
+    public async Task Create_LinksSeriesById_AndApprovalBuildsDocNoFromSeriesName()
     {
         var tenant = await CreateTenantAsync();
         var stock = await CreateStockAsync(tenant);
         var account = await CreateAccountAsync(tenant);
 
-        using var scope = Scope(tenant.User);
-        var receipt = await scope.Receipts.CreateAsync(NewRequest(account.Id, stock.Id, ReceiptType.Sale, tenant.SaleSeriesId), Ct);
+        var purchase = await CreateReceiptAsync(tenant, account.Id, stock.Id, ReceiptType.Purchase, 1, 10);
+        await ApproveAsync(tenant, purchase.Id);
 
-        Assert.Equal(tenant.SaleSeriesId, receipt.ReceiptSeriesId);
+        using var scope = Scope(tenant.User);
+        var draft = await scope.Receipts.CreateAsync(NewRequest(account.Id, stock.Id, ReceiptType.Sale, tenant.SaleSeriesId), Ct);
+
+        Assert.Equal(tenant.SaleSeriesId, draft.ReceiptSeriesId);
+        Assert.Null(draft.Number);
+        Assert.Null(draft.DocNo);
+
+        var receipt = await ApproveAsync(tenant, draft.Id);
+        Assert.Equal(1, receipt.Number);
         Assert.Equal($"{SaleSeries}-1", receipt.DocNo);
     }
 
@@ -152,7 +167,7 @@ public class ReceiptServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
     }
 
     [Fact]
-    public async Task Create_ConcurrentRequestsOnSameSeries_GetDistinctNumbers()
+    public async Task Create_ConcurrentDrafts_DoNotConsumeSeriesNumbers()
     {
         var tenant = await CreateTenantAsync();
         var stock = await CreateStockAsync(tenant);
@@ -164,9 +179,18 @@ public class ReceiptServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
             return await scope.Receipts.CreateAsync(NewRequest(account.Id, stock.Id, ReceiptType.Purchase, tenant.PurchaseSeriesId), Ct);
         });
 
-        var numbers = (await Task.WhenAll(tasks)).Select(r => r.Number).Order().ToList();
+        var drafts = await Task.WhenAll(tasks);
 
-        Assert.Equal([1, 2, 3, 4], numbers);
+        Assert.Equal(4, drafts.Select(r => r.Id).Distinct().Count());
+        Assert.All(drafts, draft =>
+        {
+            Assert.Null(draft.Number);
+            Assert.Null(draft.DocNo);
+        });
+
+        using var scope = Scope(tenant.User);
+        var series = await scope.Db.ReceiptSeries.SingleAsync(x => x.Id == tenant.PurchaseSeriesId, Ct);
+        Assert.Equal(0, series.LastNumber);
     }
 
     // ---------------------------------------------------------------- Onay
@@ -234,7 +258,11 @@ public class ReceiptServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
         await Assert.ThrowsAsync<ConflictException>(() => ApproveAsync(tenant, sale.Id));
 
         using var scope = Scope(tenant.User);
-        Assert.Equal(ReceiptStatus.Draft, (await scope.Receipts.GetAsync(sale.Id, Ct)).Status);
+        var unchanged = await scope.Receipts.GetAsync(sale.Id, Ct);
+        Assert.Equal(ReceiptStatus.Draft, unchanged.Status);
+        Assert.Null(unchanged.Number);
+        Assert.Null(unchanged.DocNo);
+        Assert.Equal(0, (await scope.Db.ReceiptSeries.SingleAsync(x => x.Id == tenant.SaleSeriesId, Ct)).LastNumber);
         Assert.False(await scope.Db.StockTrans.AnyAsync(t => t.ReceiptId == sale.Id));
         Assert.False(await scope.Db.ActTrans.AnyAsync(t => t.ReceiptId == sale.Id));
     }
@@ -343,7 +371,8 @@ public class ReceiptServiceTests(DatabaseFixture fixture) : DatabaseTestBase(fix
 
         Assert.Equal(10m, updated.TotalAmount);
         Assert.Equal("güncellendi", updated.Description);
-        Assert.Equal(receipt.Number, updated.Number);
+        Assert.Null(updated.Number);
+        Assert.Null(updated.DocNo);
     }
 
     [Fact]

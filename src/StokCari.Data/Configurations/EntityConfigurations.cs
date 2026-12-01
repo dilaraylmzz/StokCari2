@@ -131,7 +131,7 @@ public class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
 
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
-        b.Property(x => x.DocNo).HasMaxLength(30).IsRequired();
+        b.Property(x => x.DocNo).HasMaxLength(30);
         b.Property(x => x.Quantity).HasPrecision(18, 3);
         b.Property(x => x.UnitPrice).HasPrecision(18, 2);
         b.Property(x => x.TotalAmount).HasPrecision(18, 2);

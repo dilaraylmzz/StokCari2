@@ -119,7 +119,7 @@ Content-Type: application/json
 {"series":"SAT","type":"Sale"}
 ```
 
-Her seri tek bir fiş türüne aittir (`Sale` veya `Purchase`); böylece satış ve alış fişleri ayrı ve kesintisiz numaralanır (SAT-1, SAT-2… ve ALS-1, ALS-2…). Şirket kullanıcısı `GET /api/receipt-series?type=Sale` ile fişin türüne uygun serileri listeler ve fiş oluşturma isteğinde seçtiği serinin `id` değerini `receiptSeriesId` olarak gönderir. Fiş seriye bu Id ile (foreign key) bağlanır; belge numarası oluşturma anında `DocNo` alanına "SERİ-NUMARA" biçiminde (ör. `SAT-3`) yazılır ve sonradan değişmez. Tanımlı olmayan veya fişin türüne ait olmayan seri reddedilir (400). Taslak fişin türü sonradan değiştirilemez; seri ve numara türe bağlıdır. Seri tanımları silinmez, böylece eski fiş numaraları korunur. Development seed verisinde DEMO şirketi için `SAT` (Sale) ve `ALS` (Purchase) serileri hazırdır.
+Her seri tek bir fiş türüne aittir (`Sale` veya `Purchase`); böylece satış ve alış fişleri ayrı ve kesintisiz numaralanır (SAT-1, SAT-2… ve ALS-1, ALS-2…). Şirket kullanıcısı `GET /api/receipt-series?type=Sale` ile fişin türüne uygun serileri listeler ve fiş oluşturma isteğinde seçtiği serinin `id` değerini `receiptSeriesId` olarak gönderir. Taslak fiş seriye bu Id ile (foreign key) bağlanır, ancak henüz numara almaz. Fiş onaylanırken belge numarası `DocNo` alanında "SERİ-NUMARA" biçiminde (ör. `SAT-3`) üretilir ve sonradan değişmez. Tanımlı olmayan veya fişin türüne ait olmayan seri reddedilir (400). Taslak fişin türü sonradan değiştirilemez; seri ve numara türe bağlıdır. Seri tanımları silinmez, böylece eski fiş numaraları korunur. Development seed verisinde DEMO şirketi için `SAT` (Sale) ve `ALS` (Purchase) serileri hazırdır.
 
 ## İş kuralları
 
@@ -130,7 +130,7 @@ Her seri tek bir fiş türüne aittir (`Sale` veya `Purchase`); böylece satış
 - **Fişsiz hareket:** `receipt_id` zorunlu değildir; açılış veya düzeltme gibi fişe bağlı olmayan hareketler için boş bırakılabilir.
 - **Sabit değerler enum'dır:** `UserRole`, `AccountType`, `ReceiptType`, `ReceiptStatus`, `TransDirection`, `StockDirection` (`StokCari.Core/Enums`). Veritabanında metin olarak saklanır, API'de metin olarak gelir/gider (ör. `"Sale"`).
 - **Hareket tabloları salt eklenir:** `AuditSaveChangesInterceptor` bu tablolarda güncelleme/silmeyi engeller.
-- **Seri / numara:** Seriler Admin tarafından şirket bazında `POST /api/receipt-series` ile tanımlanır (Admin `X-Company-Id` başlığını gönderir). Şirket kullanıcıları `GET /api/receipt-series` ile seçimleri listeler. Her seri tek bir fiş türüne aittir; fiş oluşturma isteğindeki `receiptSeriesId` şirkete ait ve fişin türüyle aynı türde bir seriyi göstermelidir. Sistem numarayı şirket ve seri bazında `receipt_series` tablosunda EF Core üzerinden artırır. Sayaç `xmin` ile korunur, eşzamanlı çakışmada işlem birkaç kez yeniden denenir. `(company_id, receipt_series_id, number)` tekildir; belge numarası `doc_no` alanında saklanır ve aramada kullanılır. Seri tanımı kaldırılmaz; geçmiş numaralar korunur.
+- **Seri / numara:** Seriler Admin tarafından şirket bazında `POST /api/receipt-series` ile tanımlanır (Admin `X-Company-Id` başlığını gönderir). Şirket kullanıcıları `GET /api/receipt-series` ile seçimleri listeler. Her seri tek bir fiş türüne aittir; fiş oluşturma isteğindeki `receiptSeriesId` şirkete ait ve fişin türüyle aynı türde bir seriyi göstermelidir. Taslak fiş numara tüketmez; numara `ApproveAsync` sırasında `receipt_series` tablosundaki sayaç üzerinden EF Core ile üretilir ve onayla aynı transaction'da kaydedilir. Sayaç `xmin` ile korunur; eşzamanlı çakışmada onay işlemi geri alınır ve 409 döner. `(company_id, receipt_series_id, number)` tekildir; belge numarası `doc_no` alanında saklanır ve aramada kullanılır. Seri tanımı kaldırılmaz; geçmiş numaralar korunur.
 - **Eşzamanlılık:** `stocks` ve `accounts` üzerinde optimistic concurrency (PostgreSQL `xmin` sistem kolonu, EF Core `RowVersion`); çakışmada 409 döner.
 - **Silme kuralları:** Draft fişte kullanılan veya bakiyesi sıfır olmayan stok/cari silinemez. Aktif kullanıcısı veya Draft fişi olan şirket silinemez. Silinen şirketin kullanıcıları giriş yapamaz.
 - **Fiş tek kalemlidir:** Stok, miktar ve birim fiyat doğrudan `receipts` üzerindedir (`receipt_lines` yoktur). KDV/iskonto yoktur.
@@ -145,8 +145,9 @@ Her seri tek bir fiş türüne aittir (`Sale` veya `Purchase`); böylece satış
 ## Loglama ve hata yönetimi
 
 - **Serilog**, konsola ve günlük dönen dosyaya (`logs/`) yapılandırılmış JSON yazar. Ayarlar `appsettings.json > Serilog` bölümündedir.
-- Her isteğe bir **Correlation ID** atanır (`X-Correlation-ID` başlığı gelirse o kullanılır) ve yanıt başlığında döner. Log satırlarına `CorrelationId`, `UserId`, `CompanyId` eklenir.
+- Her controller endpoint'i geçerli bir `X-Correlation-ID` istek başlığı varsa onu, yoksa ASP.NET Core'un `TraceIdentifier` değerini kullanır; değeri yanıt başlığına ve endpoint başlangıç loguna ekler.
 - Hatalar **RFC 7807 Problem Details** olarak döner ve `correlationId` içerir. Beklenmeyen hatalarda iç detay sızdırılmaz, stack trace yalnızca loga yazılır.
+- Serilog'un HTTP istek özeti loguna `UserId` ve `CompanyId` eklenir.
 
 | Durum | Kod |
 |---|---|

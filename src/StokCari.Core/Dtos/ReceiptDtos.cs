@@ -14,8 +14,8 @@ public class ReceiptDto
     public ReceiptType Type { get; set; }
     public ReceiptStatus Status { get; set; }
     public Guid ReceiptSeriesId { get; set; }
-    public int Number { get; set; }
-    public string DocNo { get; set; } = default!;
+    public int? Number { get; set; }
+    public string? DocNo { get; set; }
     public DateOnly ReceiptDate { get; set; }
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
@@ -39,7 +39,7 @@ public class CreateReceiptRequest
     [EnumDataType(typeof(ReceiptType))]
     public ReceiptType Type { get; set; }
 
-    /// <summary>Şirket için tanımlı ve fişin türüne ait bir serinin Id'si (GET /api/receipt-series?type=...); numara seri bazında otomatik artar.</summary>
+    /// <summary>Şirket için tanımlı ve fişin türüne ait bir serinin Id'si (GET /api/receipt-series?type=...); fiş onaylanırken numara bu seriden atanır.</summary>
     [Required]
     public Guid? ReceiptSeriesId { get; set; }
 
