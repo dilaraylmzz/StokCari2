@@ -1,0 +1,81 @@
+{
+  "$schema": "https://registry.scalar.com/@scalar/schemas/config",
+  "scalar": "2.0.0",
+  "info": {
+    "title": "Stok Cari ve Fiş API Dokümantasyonu",
+    "description": "StokCari API kullanım rehberleri ve OpenAPI referansı."
+  },
+  "siteConfig": {
+    "theme": "default"
+  },
+  "navigation": {
+    "routes": {
+      "/": {
+        "type": "group",
+        "title": "Stok Cari ve Fiş API Dokümantasyonu",
+        "children": {
+          "": {
+            "type": "page",
+            "title": "Başlangıç",
+            "filepath": "docs/scalar/baslangic.md"
+          },
+          "/moduller": {
+            "type": "page",
+            "title": "Modüller",
+            "filepath": "docs/scalar/moduller.md"
+          },
+          "/kimlik-dogrulama": {
+            "type": "page",
+            "title": "Kimlik Doğrulama",
+            "filepath": "docs/scalar/kimlik-dogrulama.md"
+          },
+          "/fis-olusturma-onaylama": {
+            "type": "page",
+            "title": "Fiş Oluşturma ve Onaylama",
+            "filepath": "docs/scalar/fis-olusturma-onaylama.md"
+          },
+          "/hata-yanitlari": {
+            "type": "page",
+            "title": "Hata Yanıtları",
+            "filepath": "docs/scalar/hata-yanitlari.md"
+          },
+          "/sirket-kapsami-roller": {
+            "type": "page",
+            "title": "Şirket Kapsamı ve Roller",
+            "filepath": "docs/scalar/sirket-kapsami-roller.md"
+          },
+          "/ornek-alis-fisi": {
+            "type": "page",
+            "title": "Örnek: Alış Fişi Oluşturma",
+            "filepath": "docs/scalar/ornek-alis-fisi.md"
+          },
+          "/fis-durumlari-kurallar": {
+            "type": "page",
+            "title": "Fiş Durumları ve Kurallar",
+            "filepath": "docs/scalar/fis-durumlari-kurallar.md"
+          },
+          "/listeleme-sayfalama": {
+            "type": "page",
+            "title": "Listeleme ve Sayfalama",
+            "filepath": "docs/scalar/listeleme-sayfalama.md"
+          },
+          "/fis-api-rehberi": {
+            "type": "page",
+            "title": "Fiş API Rehberi",
+            "filepath": "docs/scalar/fis-api-rehberi.md"
+          },
+          "/stok-api-rehberi": {
+            "type": "page",
+            "title": "Stok API Rehberi",
+            "filepath": "docs/scalar/stok-api-rehberi.md"
+          },
+          "/api-reference": {
+            "type": "openapi",
+            "title": "API Reference",
+            "filepath": "docs/scalar-openapi.json"
+          }
+        }
+      }
+    }
+  }
+}
