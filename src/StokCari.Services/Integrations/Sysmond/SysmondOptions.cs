@@ -40,7 +40,10 @@ public sealed class SysmondOptions
     /// <summary>Para birimi kodu. StokCari'de para birimi yok; varsayılan 949 = TRY.</summary>
     public int CurrencyId { get; set; } = 949;
 
-    /// <summary>Stok kartına yazılacak KDV oranı, kesir olarak (0.2 = %20). Boşsa gönderilmez.</summary>
+    /// <summary>
+    /// Stok kartına yazılacak KDV oranı, kesir olarak (0.2 = %20). SysmondAX'te zorunludur: boşsa stok gönderilmez.
+    /// Kesin oran mentor kararına bağlıdır; geliştirme ortamında geçici olarak 0.2 kullanılır.
+    /// </summary>
     public double? VatPercent { get; set; }
 
     /// <summary>StokCari birim metni → SysmondAX ölçü birimi ID'si (ör. "kg" → Kilogram). Büyük/küçük harf duyarsız.</summary>

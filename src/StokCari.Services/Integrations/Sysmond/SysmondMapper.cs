@@ -44,7 +44,9 @@ internal static class SysmondMapper
             Code = stock.Code,
             Name = stock.Name,
             Type = StockTypeGoods,
-            VatPercent = options.VatPercent,
+            // SysmondAX stok kartında KDV Oranı zorunludur; boş gönderilmez.
+            VatPercent = options.VatPercent
+                ?? throw new ServiceUnavailableException($"KDV oranı ayarı eksik. Eksik ayar: {SysmondOptions.SectionName}:VatPercent."),
             IsActive = true,
             MeasureUnitId = unitId,
             StockTrackingEnabled = true,

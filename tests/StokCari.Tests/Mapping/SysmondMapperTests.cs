@@ -51,6 +51,19 @@ public class SysmondMapperTests
     }
 
     [Fact]
+    public void Stock_MissingVatPercent_IsRejectedBeforeSending()
+    {
+        // SysmondAX stok kartında "KDV Oranı *" zorunlu alandır.
+        var options = Options();
+        options.VatPercent = null;
+        var stock = new Stock { Code = "ELMA", Name = "Elma", Unit = "kg", UnitPrice = 1 };
+
+        var ex = Assert.Throws<ServiceUnavailableException>(() => SysmondMapper.ToStockCreate(stock, options));
+
+        Assert.Contains("VatPercent", ex.Message);
+    }
+
+    [Fact]
     public void Stock_MissingCompany_Throws()
     {
         var options = Options();
