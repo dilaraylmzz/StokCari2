@@ -82,6 +82,10 @@ internal static class SysmondMapper
         ActCode = account.Code,
         Title = account.Name,
         ActFullAddress = account.Address,
+        // Cari formunda zorunlu alanlar (Ülke *, Şehir *, Fatura Senaryosu *): StokCari'de yok, ayardan gelir; boşsa gönderilmez.
+        CountryId = Require(options.CountryId, nameof(SysmondOptions.CountryId)),
+        CityId = Require(options.CityId, nameof(SysmondOptions.CityId)),
+        Scenario = Require(options.InvoiceScenario, nameof(SysmondOptions.InvoiceScenario)),
         MainCurrencyId = options.CurrencyId,
         ActContact = account.Email is null && account.Phone is null
             ? null
@@ -140,6 +144,9 @@ internal static class SysmondMapper
         throw new ServiceUnavailableException(
             $"'{key}' birimi için SysmondAX eşlemesi yok. Eksik ayar: {SysmondOptions.SectionName}:MeasureUnits:{key}.");
     }
+
+    private static int Require(int? value, string settingName) =>
+        value ?? throw new ServiceUnavailableException($"Eksik ayar: {SysmondOptions.SectionName}:{settingName}.");
 
     internal static Guid RequireCompany(SysmondOptions options) =>
         options.CompanyId != Guid.Empty

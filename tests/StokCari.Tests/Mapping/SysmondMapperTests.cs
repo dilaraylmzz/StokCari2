@@ -17,6 +17,9 @@ public class SysmondMapperTests
         CompanyId = CompanyId,
         WarehouseId = WarehouseId,
         VatPercent = 0.2,
+        CountryId = 1,
+        CityId = 34,
+        InvoiceScenario = 10,
         MeasureUnits = new() { ["kg"] = KilogramId }
     };
 
@@ -91,6 +94,9 @@ public class SysmondMapperTests
         Assert.Equal("Deneme Ltd.", request.Title);
         Assert.Equal("1234567890", request.VknTckn);
         Assert.Equal("İstanbul", request.ActFullAddress);
+        Assert.Equal(1, request.CountryId);
+        Assert.Equal(34, request.CityId);
+        Assert.Equal(10, request.Scenario);
         Assert.NotNull(request.ActContact);
         Assert.Equal("a@b.com", request.ActContact.Email);
         Assert.Equal("05550000000", request.ActContact.MainPhone);
@@ -102,6 +108,24 @@ public class SysmondMapperTests
         var account = new Account { Code = "C002", Name = "Boş İletişim", Type = AccountType.Customer, TaxNumber = "1234567890" };
 
         Assert.Null(SysmondMapper.ToActCreate(account, Options()).ActContact);
+    }
+
+    [Theory]
+    [InlineData(nameof(SysmondOptions.CountryId))]
+    [InlineData(nameof(SysmondOptions.CityId))]
+    [InlineData(nameof(SysmondOptions.InvoiceScenario))]
+    public void Account_MissingRequiredSetting_IsRejectedBeforeSending(string setting)
+    {
+        // SysmondAX cari formunda Ülke, Şehir ve Fatura Senaryosu zorunludur.
+        var options = Options();
+        if (setting == nameof(SysmondOptions.CountryId)) options.CountryId = null;
+        if (setting == nameof(SysmondOptions.CityId)) options.CityId = null;
+        if (setting == nameof(SysmondOptions.InvoiceScenario)) options.InvoiceScenario = null;
+        var account = new Account { Code = "C003", Name = "Ayarsız", Type = AccountType.Customer, TaxNumber = "1234567890" };
+
+        var ex = Assert.Throws<ServiceUnavailableException>(() => SysmondMapper.ToActCreate(account, options));
+
+        Assert.Contains(setting, ex.Message);
     }
 
     [Fact]

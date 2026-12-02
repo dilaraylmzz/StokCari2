@@ -106,6 +106,9 @@ internal sealed class SysmondActCreateRequest
     public string? Title { get; set; }
     public string? VknTckn { get; set; }
     public string? ActFullAddress { get; set; }
+    public int? CountryId { get; set; }
+    public int? CityId { get; set; }
+    public int Scenario { get; set; }
     public int? MainCurrencyId { get; set; }
     public SysmondContactRequest? ActContact { get; set; }
 }

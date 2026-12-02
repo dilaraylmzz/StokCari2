@@ -46,6 +46,20 @@ public sealed class SysmondOptions
     /// </summary>
     public double? VatPercent { get; set; }
 
+    // ---- Cari kartı için zorunlu alanlar. StokCari'de karşılıkları yok; kesin değerler mentor kararına bağlı.
+
+    /// <summary>Carilere yazılacak ülke (SysmondAX ülke ID'si; 1 = Türkiye). SysmondAX'te zorunlu.</summary>
+    public int? CountryId { get; set; }
+
+    /// <summary>
+    /// Carilere yazılacak şehir (SysmondAX şehir ID'si = plaka kodu, ör. 34 = İstanbul). SysmondAX'te zorunlu.
+    /// StokCari'de carinin şehri tutulmadığı için bütün carilere aynı değer yazılır; geçici çözümdür.
+    /// </summary>
+    public int? CityId { get; set; }
+
+    /// <summary>Carinin varsayılan fatura senaryosu (InvoiceScenarios; 10 = Temel Fatura). SysmondAX'te zorunlu.</summary>
+    public int? InvoiceScenario { get; set; }
+
     /// <summary>StokCari birim metni → SysmondAX ölçü birimi ID'si (ör. "kg" → Kilogram). Büyük/küçük harf duyarsız.</summary>
     public Dictionary<string, Guid> MeasureUnits { get; set; } = [];
 
