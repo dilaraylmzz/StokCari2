@@ -96,8 +96,17 @@ public interface IReceiptSeriesService
     Task<ReceiptSeriesDto> CreateAsync(CreateReceiptSeriesRequest request, CancellationToken ct);
 }
 
-/// <summary>SysmondAX Integration API ile entegrasyon. Şu an yalnızca salt okunur bağlantı testi vardır.</summary>
+/// <summary>SysmondAX Integration API ile entegrasyon: bağlantı testi ve elle tetiklenen gönderimler.</summary>
 public interface ISysmondIntegrationService
 {
     Task<SysmondConnectionTestDto> TestConnectionAsync(CancellationToken ct);
+
+    /// <summary>Stok kartını SysmondAX'e gönderir (aynı kodla varsa yeniden oluşturmaz).</summary>
+    Task<SysmondSendResultDto> SendStockAsync(Guid stockId, CancellationToken ct);
+
+    /// <summary>Cari kartını SysmondAX'e gönderir (aynı cari koduyla varsa yeniden oluşturmaz).</summary>
+    Task<SysmondSendResultDto> SendAccountAsync(Guid accountId, CancellationToken ct);
+
+    /// <summary>Onaylı fişi SysmondAX'e stok fişi olarak gönderir ve işler. Fişin carisi gönderilmez (stok fişinde cari alanı yoktur).</summary>
+    Task<SysmondSendResultDto> SendReceiptAsync(Guid receiptId, CancellationToken ct);
 }

@@ -86,9 +86,20 @@ public class SysmondMapperTests
     [Fact]
     public void Account_WithoutPhoneAndEmail_SendsNoContact()
     {
-        var account = new Account { Code = "C002", Name = "Boş İletişim", Type = AccountType.Customer };
+        var account = new Account { Code = "C002", Name = "Boş İletişim", Type = AccountType.Customer, TaxNumber = "1234567890" };
 
         Assert.Null(SysmondMapper.ToActCreate(account, Options()).ActContact);
+    }
+
+    [Fact]
+    public void Account_WithoutTaxNumber_IsRejectedBeforeSending()
+    {
+        // SysmondAX sandbox'ında doğrulandı: "Cari VKN veya TCKN zorunlu".
+        var account = new Account { Code = "AHMET", Name = "Ahmet", Type = AccountType.Customer };
+
+        var ex = Assert.Throws<BadRequestException>(() => SysmondMapper.ToActCreate(account, Options()));
+
+        Assert.Contains("VKN/TCKN", ex.Message);
     }
 
     [Theory]

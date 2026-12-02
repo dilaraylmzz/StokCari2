@@ -66,6 +66,10 @@ internal static class SysmondMapper
 
     public static SysmondActCreateRequest ToActCreate(Account account, SysmondOptions options) => new()
     {
+        // SysmondAX cari oluştururken VKN/TCKN ister ("Cari VKN veya TCKN zorunlu"); StokCari'de bu alan isteğe bağlıdır.
+        VknTckn = string.IsNullOrWhiteSpace(account.TaxNumber)
+            ? throw new BadRequestException($"'{account.Code}' carisi SysmondAX'e gönderilemez: SysmondAX'te VKN/TCKN zorunludur, carinin vergi numarası boş.")
+            : account.TaxNumber,
         CompanyId = RequireCompany(options),
         Type = account.Type switch
         {
@@ -75,7 +79,6 @@ internal static class SysmondMapper
         },
         ActCode = account.Code,
         Title = account.Name,
-        VknTckn = account.TaxNumber,
         ActFullAddress = account.Address,
         MainCurrencyId = options.CurrencyId,
         ActContact = account.Email is null && account.Phone is null
@@ -136,7 +139,7 @@ internal static class SysmondMapper
             $"'{key}' birimi için SysmondAX eşlemesi yok. Eksik ayar: {SysmondOptions.SectionName}:MeasureUnits:{key}.");
     }
 
-    private static Guid RequireCompany(SysmondOptions options) =>
+    internal static Guid RequireCompany(SysmondOptions options) =>
         options.CompanyId != Guid.Empty
             ? options.CompanyId
             : throw new ServiceUnavailableException($"Eksik ayar: {SysmondOptions.SectionName}:CompanyId.");

@@ -17,7 +17,7 @@ namespace StokCari.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -564,6 +564,47 @@ namespace StokCari.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("StokCari.Core.Entities.SysmondLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<Guid>("LocalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_id");
+
+                    b.Property<Guid>("SysmondId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sysmond_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "EntityType", "LocalId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_sysmond_links_company_type_local");
+
+                    b.ToTable("sysmond_links", (string)null);
+                });
+
             modelBuilder.Entity("StokCari.Core.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -746,6 +787,15 @@ namespace StokCari.Data.Migrations
                     b.HasOne("StokCari.Core.Entities.Stock", null)
                         .WithMany()
                         .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StokCari.Core.Entities.SysmondLink", b =>
+                {
+                    b.HasOne("StokCari.Core.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

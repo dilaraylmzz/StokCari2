@@ -28,6 +28,12 @@ public sealed class SysmondOptions
     /// <summary>Kayıtların gönderileceği SysmondAX şirketi.</summary>
     public Guid CompanyId { get; set; }
 
+    /// <summary>
+    /// Fişlerin yazılacağı SysmondAX dönemi. Boşsa şirketin aktif dönemi kullanılır; birden fazla aktif dönem varsa
+    /// hangisinin seçileceği belirsiz olduğundan bu ayar zorunlu olur (dönemlerde tarih aralığı bilgisi yoktur).
+    /// </summary>
+    public Guid? CompanyPeriodId { get; set; }
+
     /// <summary>Fişlerin işleneceği depo. StokCari'de depo olmadığı için tek bir varsayılan depo kullanılır.</summary>
     public Guid WarehouseId { get; set; }
 

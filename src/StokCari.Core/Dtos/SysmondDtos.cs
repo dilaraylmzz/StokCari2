@@ -1,4 +1,9 @@
+using StokCari.Core.Enums;
+
 namespace StokCari.Core.Dtos;
+
+/// <summary>Bir StokCari kaydının SysmondAX'e gönderim sonucu: eşleştiği SysmondAX ID'si ve ne yapıldığı.</summary>
+public sealed record SysmondSendResultDto(SysmondEntityType EntityType, Guid LocalId, Guid SysmondId, SysmondSendOutcome Outcome);
 
 /// <summary>SysmondAX'te entegrasyon kimlik bilgileriyle erişilebilen şirket.</summary>
 public sealed record SysmondCompanyDto(Guid Id, string? Name, string? VknTckn);

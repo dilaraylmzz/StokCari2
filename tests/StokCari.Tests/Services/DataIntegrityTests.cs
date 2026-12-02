@@ -158,4 +158,21 @@ public class DataIntegrityTests(DatabaseFixture fixture) : DatabaseTestBase(fixt
             return false;
         }
     }
+
+    // ---------------------------------------------------------------- SysmondAX eşleşmeleri
+
+    [Fact]
+    public async Task SysmondLink_SameRecordLinkedTwice_IsRejected()
+    {
+        var tenant = await CreateTenantAsync();
+        var stock = await CreateStockAsync(tenant);
+
+        using var scope = Scope(tenant.User);
+        scope.Db.SysmondLinks.Add(new SysmondLink { EntityType = SysmondEntityType.Stock, LocalId = stock.Id, SysmondId = Guid.NewGuid() });
+        await scope.Db.SaveChangesAsync(Ct);
+
+        // Aynı stok ikinci kez eşlenemez: aynı kaydın SysmondAX'e iki kez gönderilmesi veritabanında da engellenir.
+        scope.Db.SysmondLinks.Add(new SysmondLink { EntityType = SysmondEntityType.Stock, LocalId = stock.Id, SysmondId = Guid.NewGuid() });
+        await Assert.ThrowsAsync<DbUpdateException>(() => scope.Db.SaveChangesAsync(Ct));
+    }
 }

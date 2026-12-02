@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
     public DbSet<Receipt> Receipts => Set<Receipt>();
     public DbSet<StockTrans> StockTrans => Set<StockTrans>();
     public DbSet<ActTrans> ActTrans => Set<ActTrans>();
+    public DbSet<SysmondLink> SysmondLinks => Set<SysmondLink>();
 
     /// <summary>Global query filter tarafından kullanılır (istek başına değerlendirilir).</summary>
     public Guid? CurrentCompanyId => currentUser.CompanyId;
@@ -61,6 +62,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
             CurrentCompanyId == null || e.CompanyId == CurrentCompanyId);
 
         modelBuilder.Entity<ReceiptSeries>().HasQueryFilter(e =>
+            CurrentCompanyId == null || e.CompanyId == CurrentCompanyId);
+
+        modelBuilder.Entity<SysmondLink>().HasQueryFilter(e =>
             CurrentCompanyId == null || e.CompanyId == CurrentCompanyId);
     }
 

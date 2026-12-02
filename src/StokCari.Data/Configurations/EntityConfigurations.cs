@@ -191,3 +191,19 @@ public class ActTransConfiguration : IEntityTypeConfiguration<ActTrans>
         b.HasOne<Receipt>().WithMany().HasForeignKey(x => x.ReceiptId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public class SysmondLinkConfiguration : IEntityTypeConfiguration<SysmondLink>
+{
+    public void Configure(EntityTypeBuilder<SysmondLink> b)
+    {
+        b.ToTable("sysmond_links");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.EntityType).HasConversion<string>().HasMaxLength(20).IsRequired();
+
+        // Bir kayıt SysmondAX'te yalnızca bir karşılığa bağlanır; aynı kaydın iki kez gönderilmesini engeller.
+        b.HasIndex(x => new { x.CompanyId, x.EntityType, x.LocalId }).IsUnique().HasDatabaseName("ux_sysmond_links_company_type_local");
+
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

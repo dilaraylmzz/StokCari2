@@ -27,6 +27,21 @@ internal sealed class SysmondError
 {
     public string? Code { get; set; }
     public string? Message { get; set; }
+
+    /// <summary>Doğrulama hatalarında alan bazlı ayrıntı (ör. "Cari VKN veya TCKN zorunlu"). Message genel kalır ("İşleminiz geçerli değil!").</summary>
+    public List<SysmondValidationError>? ValidationErrors { get; set; }
+
+    /// <summary>Kullanıcıya gösterilecek metin: genel mesaj ve varsa doğrulama ayrıntıları.</summary>
+    public string? Describe()
+    {
+        var details = ValidationErrors?.Select(v => v.Message).Where(m => !string.IsNullOrWhiteSpace(m)).ToList() ?? [];
+        return details.Count == 0 ? Message : $"{Message} {string.Join("; ", details)}".Trim();
+    }
+}
+
+internal sealed class SysmondValidationError
+{
+    public string? Message { get; set; }
 }
 
 /// <summary>CompanyWithRolesDto (UserProfileGetMyCompanies).</summary>
@@ -124,4 +139,43 @@ internal sealed class SysmondStockReceiptItemCreateRequest
     public double UnitPrice { get; set; }
     public Guid StockPriceId { get; set; }
     public double CurrencyExchangeRate { get; set; }
+}
+
+// ---------------------------------------------------------------- Gönderim akışında okunan yanıtlar
+
+/// <summary>Sayfalı sorgu yanıtı (ApiResultPaged*): items üst seviyededir, data sarmalayıcısı yoktur.</summary>
+internal sealed class SysmondPagedResult<T>
+{
+    public SysmondApiStatus? Status { get; set; }
+    public int TotalCount { get; set; }
+    public List<T>? Items { get; set; }
+}
+
+/// <summary>IdModel / IdNameModel: oluşturma ve işleme çağrılarının yanıtı.</summary>
+internal sealed class SysmondIdWire
+{
+    public Guid Id { get; set; }
+}
+
+/// <summary>StockDto (StockQueryGet): kodla eşleştirme ve fiş satırı için fiyat ID'si.</summary>
+internal sealed class SysmondStockWire
+{
+    public Guid Id { get; set; }
+    public string? Code { get; set; }
+    public List<SysmondStockPriceWire>? Prices { get; set; }
+}
+
+/// <summary>StockPriceDto (IncludePrice=true): "Varsayılan Satış" / "Varsayılan Alış" gibi fiyat tipleri.</summary>
+internal sealed class SysmondStockPriceWire
+{
+    public Guid Id { get; set; }
+    public string? StockPriceTypeName { get; set; }
+    public bool IsDefault { get; set; }
+}
+
+/// <summary>ActDto (ActQueryGet): cari koduyla eşleştirme.</summary>
+internal sealed class SysmondActWire
+{
+    public Guid Id { get; set; }
+    public string? ActCode { get; set; }
 }
