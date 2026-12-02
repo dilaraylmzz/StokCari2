@@ -14,6 +14,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- SysmondAX istek modelleri ve SysmondMapper internal'dır; birim testleri erişebilsin -->
+    <InternalsVisibleTo Include="StokCari.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\StokCari.Core\StokCari.Core.csproj" />
     <ProjectReference Include="..\StokCari.Data\StokCari.Data.csproj" />
   </ItemGroup>

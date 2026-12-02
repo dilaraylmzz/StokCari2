@@ -23,6 +23,23 @@ public sealed class SysmondOptions
 
     public int TimeoutSeconds { get; set; } = 15;
 
+    // ---- Eşleme ayarları (SysmondMapper). StokCari'de karşılığı olmayan alanlar burada tutulur, koda sabitlenmez.
+
+    /// <summary>Kayıtların gönderileceği SysmondAX şirketi.</summary>
+    public Guid CompanyId { get; set; }
+
+    /// <summary>Fişlerin işleneceği depo. StokCari'de depo olmadığı için tek bir varsayılan depo kullanılır.</summary>
+    public Guid WarehouseId { get; set; }
+
+    /// <summary>Para birimi kodu. StokCari'de para birimi yok; varsayılan 949 = TRY.</summary>
+    public int CurrencyId { get; set; } = 949;
+
+    /// <summary>Stok kartına yazılacak KDV oranı, kesir olarak (0.2 = %20). Boşsa gönderilmez.</summary>
+    public double? VatPercent { get; set; }
+
+    /// <summary>StokCari birim metni → SysmondAX ölçü birimi ID'si (ör. "kg" → Kilogram). Büyük/küçük harf duyarsız.</summary>
+    public Dictionary<string, Guid> MeasureUnits { get; set; } = [];
+
     /// <summary>Eksik ayar varsa istek atılmadan hata verir. Mesajda yalnızca eksik ayarın adı geçer, değeri geçmez.</summary>
     public void EnsureConfigured()
     {

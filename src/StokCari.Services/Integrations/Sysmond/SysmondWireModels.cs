@@ -51,3 +51,77 @@ internal sealed class SysmondPingWire
 {
     public DateTime ServerTimeUtc { get; set; }
 }
+
+// ---------------------------------------------------------------- İstek modelleri (StokCari → SysmondAX)
+// Alan adları openapi.json şemalarıyla aynıdır; JSON'a camelCase yazılır. Enum alanları SysmondAX'in sayısal kodlarıdır.
+
+/// <summary>StockCreateDto (POST /api/app/stock). Miktar bu istekle verilmez; stok fişleriyle oluşur.</summary>
+internal sealed class SysmondStockCreateRequest
+{
+    public Guid CompanyId { get; set; }
+    public string? Code { get; set; }
+    public string? Name { get; set; }
+    public int Type { get; set; }
+    public double? VatPercent { get; set; }
+    public bool IsActive { get; set; }
+    public Guid? MeasureUnitId { get; set; }
+    public bool StockTrackingEnabled { get; set; }
+    public bool StockQuantityControlEnabled { get; set; }
+    public SysmondStockPriceRequest? Price { get; set; }
+}
+
+/// <summary>DefaultStockPriceCreateDto: varsayılan satış ve alış fiyatı.</summary>
+internal sealed class SysmondStockPriceRequest
+{
+    public int SaleCurrencyId { get; set; }
+    public double SaleUnitPrice { get; set; }
+    public int PurchaseCurrencyId { get; set; }
+    public double PurchaseUnitPrice { get; set; }
+    public int CurrencyId { get; set; }
+    public double UnitPrice { get; set; }
+    public Guid MeasureUnitId { get; set; }
+}
+
+/// <summary>ActCreateDto (POST /api/app/act/act): cari kartı.</summary>
+internal sealed class SysmondActCreateRequest
+{
+    public Guid CompanyId { get; set; }
+    public int Type { get; set; }
+    public string? ActCode { get; set; }
+    public string? Title { get; set; }
+    public string? VknTckn { get; set; }
+    public string? ActFullAddress { get; set; }
+    public int? MainCurrencyId { get; set; }
+    public SysmondContactRequest? ActContact { get; set; }
+}
+
+/// <summary>ContactInfoBaseCreateDto: carinin iletişim bilgisi.</summary>
+internal sealed class SysmondContactRequest
+{
+    public bool IsPrimaryContact { get; set; }
+    public string? Email { get; set; }
+    public string? MainPhone { get; set; }
+}
+
+/// <summary>StockReceiptCreateDto (POST /api/app/stock-receipt/stock-receipt): fiş başlığı.</summary>
+internal sealed class SysmondStockReceiptCreateRequest
+{
+    public string? DocNo { get; set; }
+    public Guid CompanyPeriodId { get; set; }
+    public string? Description { get; set; }
+    public int Type { get; set; }
+    public DateTime? TransactionDate { get; set; }
+    public Guid WarehouseId { get; set; }
+}
+
+/// <summary>StockReceiptItemCreateDto (POST /api/app/stock-receipt/stock-receipt-item): fiş satırı.</summary>
+internal sealed class SysmondStockReceiptItemCreateRequest
+{
+    public Guid StockReceiptId { get; set; }
+    public Guid StockId { get; set; }
+    public Guid WarehouseId { get; set; }
+    public double Quantity { get; set; }
+    public double UnitPrice { get; set; }
+    public Guid StockPriceId { get; set; }
+    public double CurrencyExchangeRate { get; set; }
+}
