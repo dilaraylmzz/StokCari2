@@ -80,7 +80,10 @@ internal static class SysmondMapper
             _ => throw new BadRequestException($"Cari tipi SysmondAX'e eşlenemiyor: {account.Type}.")
         },
         ActCode = account.Code,
-        Title = account.Name,
+        // VKN (10 hane) şirkettir: ünvan gönderilir. TCKN (11 hane) şahıstır: ad ve soyad zorunludur.
+        Title = IsPerson(account) ? null : account.Name,
+        Name = IsPerson(account) ? SplitPersonName(account).Name : null,
+        Surname = IsPerson(account) ? SplitPersonName(account).Surname : null,
         ActFullAddress = account.Address,
         // Cari formunda zorunlu alanlar (Ülke *, Şehir *, Fatura Senaryosu *): StokCari'de yok, ayardan gelir; boşsa gönderilmez.
         CountryId = Require(options.CountryId, nameof(SysmondOptions.CountryId)),
@@ -143,6 +146,18 @@ internal static class SysmondMapper
 
         throw new ServiceUnavailableException(
             $"'{key}' birimi için SysmondAX eşlemesi yok. Eksik ayar: {SysmondOptions.SectionName}:MeasureUnits:{key}.");
+    }
+    private static bool IsPerson(Account account) => account.TaxNumber?.Trim().Length == 11;
+
+    private static (string Name, string Surname) SplitPersonName(Account account)
+    {
+        var fullName = account.Name.Trim();
+        var lastSpace = fullName.LastIndexOf(' ');
+        if (lastSpace <= 0)
+            throw new BadRequestException(
+                $"'{account.Code}' carisi SysmondAX'e gönderilemez: TCKN'li (şahıs) caride ad ve soyad gerekir, cari adı tek kelime.");
+
+        return (fullName[..lastSpace].Trim(), fullName[(lastSpace + 1)..]);
     }
 
     private static int Require(int? value, string settingName) =>

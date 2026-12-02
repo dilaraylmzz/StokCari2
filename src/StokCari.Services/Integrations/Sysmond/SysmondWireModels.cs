@@ -104,6 +104,8 @@ internal sealed class SysmondActCreateRequest
     public int Type { get; set; }
     public string? ActCode { get; set; }
     public string? Title { get; set; }
+    public string? Name { get; set; }
+    public string? Surname { get; set; }
     public string? VknTckn { get; set; }
     public string? ActFullAddress { get; set; }
     public int? CountryId { get; set; }

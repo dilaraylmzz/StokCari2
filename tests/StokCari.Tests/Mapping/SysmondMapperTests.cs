@@ -127,6 +127,26 @@ public class SysmondMapperTests
 
         Assert.Contains(setting, ex.Message);
     }
+    [Fact]
+    public void Account_WithTckn_SendsNameAndSurnameInsteadOfTitle()
+    {
+        // SysmondAX sandbox'ında doğrulandı: TCKN'li (şahıs) caride "Cari adı zorunlu; Cari soyadı zorunlu".
+        var account = new Account { Code = "C004", Name = "Ahmet Can Yılmaz", Type = AccountType.Customer, TaxNumber = "11111111110" };
+
+        var request = SysmondMapper.ToActCreate(account, Options());
+
+        Assert.Null(request.Title);
+        Assert.Equal("Ahmet Can", request.Name);
+        Assert.Equal("Yılmaz", request.Surname);
+    }
+
+    [Fact]
+    public void Account_WithTcknAndSingleWordName_IsRejectedBeforeSending()
+    {
+        var account = new Account { Code = "C005", Name = "Ahmet", Type = AccountType.Customer, TaxNumber = "11111111110" };
+
+        Assert.Throws<BadRequestException>(() => SysmondMapper.ToActCreate(account, Options()));
+    }
 
     [Fact]
     public void Account_WithoutTaxNumber_IsRejectedBeforeSending()
