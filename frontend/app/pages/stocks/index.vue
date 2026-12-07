@@ -112,6 +112,38 @@
             saving.value = false
         }
     }
+
+    // ---- Silme
+
+    const deleting = ref<Stock | null>(null) // silinmek üzere onay bekleyen stok
+    const deleteVisible = ref(false)
+    const deleteBusy = ref(false)
+    const deleteError = ref('')
+
+    function askDelete(stock: Stock) {
+        deleting.value = stock
+        deleteError.value = ''
+        deleteVisible.value = true
+    }
+
+    async function confirmDelete() {
+        if (!deleting.value) return
+        deleteBusy.value = true
+        deleteError.value = ''
+        try {
+            await api(`/api/stocks/${deleting.value.id}`, { method: 'DELETE' })
+            deleteVisible.value = false
+            // Sayfadaki son kayıt silindiyse bir önceki sayfaya dön (watch listeyi yeniler)
+            if (result.value?.items.length === 1 && pageNumber.value > 1)
+                pageNumber.value--
+            else
+                await refresh()
+        } catch (e) {
+            deleteError.value = apiErrorMessage(e) // ör. "Bakiyesi sıfır olmayan stok silinemez."
+        } finally {
+            deleteBusy.value = false
+        }
+    }
 </script>
 
 <template>
@@ -150,9 +182,12 @@
                     {{ number.format(row.balance) }} {{ row.unit }}
                 </template>
             </Column>
-            <Column style="width: 4rem">
+            <!--genişlik 7rem oldu, çöp kutusu butonu eklendi-->
+            <Column style="width: 7rem">
                 <template #body="{ data: row }">
                     <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(row)" />
+                    <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil"
+                            @click="askDelete(row)" />
                 </template>
             </Column>
         </DataTable>
@@ -180,6 +215,20 @@
                     <Button type="submit" label="Kaydet" icon="pi pi-check" :loading="saving" />
                 </div>
             </form>
+        </Dialog>
+
+        <Dialog v-model:visible="deleteVisible" modal header="Stok sil" :style="{ width: '26rem' }">
+            <p>
+                <b>{{ deleting?.code }} - {{ deleting?.name }}</b> stoğu silinsin mi?
+            </p>
+
+            <Message v-if="deleteError" severity="error">{{ deleteError }}</Message>
+
+            <div class="actions">
+                <Button label="Vazgeç" severity="secondary" text @click="deleteVisible = false" />
+                <Button label="Sil" icon="pi pi-trash" severity="danger" :loading="deleteBusy"
+                        @click="confirmDelete" />
+            </div>
         </Dialog>
     </div>
 </template>
