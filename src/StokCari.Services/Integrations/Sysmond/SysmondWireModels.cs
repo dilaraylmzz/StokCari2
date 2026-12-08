@@ -184,3 +184,10 @@ internal sealed class SysmondActWire
     public Guid Id { get; set; }
     public string? ActCode { get; set; }
 }
+
+/// <summary>StockReceiptDto (StockReceiptGetStockReceiptById): fişin SysmondAX'teki durumu.</summary>
+internal sealed class SysmondStockReceiptWire
+{
+    public Guid Id { get; set; }
+    public bool IsDraft { get; set; }
+}

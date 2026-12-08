@@ -97,8 +97,12 @@ public class SysmondIntegrationService(
         var receipt = await db.Receipts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == receiptId, ct)
             ?? throw new NotFoundException("Fiş bulunamadı.");
 
+        // İptal edilmiş fiş: SysmondAX'teki işleme geri alınır (stok miktarı eski haline döner).
+        if (receipt.Status == ReceiptStatus.Cancelled)
+            return await UndoReceiptAsync(receipt, ct);
+
         if (receipt.Status != ReceiptStatus.Approved)
-            throw new BadRequestException("Yalnızca onaylı fişler SysmondAX'e gönderilebilir.");
+            throw new BadRequestException("Taslak fiş SysmondAX'e gönderilemez; önce onaylanmalıdır.");
 
         var linked = await FindLinkAsync(SysmondEntityType.Receipt, receipt.Id, ct);
         if (linked is not null)
@@ -136,6 +140,25 @@ public class SysmondIntegrationService(
         await SaveLinkAsync(receipt.CompanyId, SysmondEntityType.Receipt, receipt.Id, header.Id, ct);
         logger.LogInformation("Fiş SysmondAX'e gönderildi ve işlendi: {ReceiptId} → {SysmondId}", receipt.Id, header.Id);
         return new SysmondSendResultDto(SysmondEntityType.Receipt, receipt.Id, header.Id, SysmondSendOutcome.Created);
+    }
+    /// <summary>İptal edilen fişin SysmondAX'teki işlemesini geri alır. Fiş SysmondAX'te taslağa döner; silinmez.</summary>
+    private async Task<SysmondSendResultDto> UndoReceiptAsync(Receipt receipt, CancellationToken ct)
+    {
+        var linked = await FindLinkAsync(SysmondEntityType.Receipt, receipt.Id, ct)
+            ?? throw new BadRequestException("Fiş SysmondAX'e hiç gönderilmemiş; geri alınacak bir işlem yok.");
+
+        var remote = await api.GetAsync<SysmondStockReceiptWire>("StockReceiptGetStockReceiptById",
+            $"api/app/stock-receipt/{linked}/stock-receipt-by-id", ct);
+
+        // Daha önce geri alınmışsa (fiş SysmondAX'te taslak) ikinci kez istek atılmaz.
+        if (remote.IsDraft)
+            return new SysmondSendResultDto(SysmondEntityType.Receipt, receipt.Id, linked, SysmondSendOutcome.AlreadyUndone);
+
+        await api.PostAsync<SysmondIdWire>("StockReceiptUndoProcessStockReceipt",
+            $"api/app/stock-receipt/{linked}/undo-process-stock-receipt", null, ct);
+
+        logger.LogInformation("İptal edilen fişin SysmondAX işlemesi geri alındı: {ReceiptId} → {SysmondId}", receipt.Id, linked);
+        return new SysmondSendResultDto(SysmondEntityType.Receipt, receipt.Id, linked, SysmondSendOutcome.Undone);
     }
 
     // ---------------------------------------------------------------- Yardımcılar

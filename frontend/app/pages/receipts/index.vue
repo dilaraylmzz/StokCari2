@@ -304,7 +304,6 @@
     }
 
     // ---- SysmondAX'e gönderim (yalnızca Admin, yalnızca onaylı fiş)
-    // İptal edilen fişin gönderimi (SysmondAX'te geri alma) Aşama 2 testinden sonra eklenecek.
 
     const sendVisible = ref(false)
     const sending = ref<Receipt | null>(null)
@@ -390,6 +389,8 @@
                         <Button v-if="isAdmin" icon="pi pi-send" text rounded severity="info"
                                 aria-label="SysmondAX'e gönder" @click="askSend(row)" />
                     </template>
+                    <Button v-else-if="row.status === 'Cancelled' && isAdmin" icon="pi pi-replay" text rounded
+                            severity="info" aria-label="İptali SysmondAX'e gönder" @click="askSend(row)" />
                 </template>
             </Column>
         </DataTable>
@@ -461,7 +462,8 @@
         </Dialog>
 
         <SysmondSendDialog v-model:visible="sendVisible" kind="receipts" :id="sending?.id ?? null"
-                           :title="sending ? receiptTitle(sending) : ''" />
+                           :title="sending ? receiptTitle(sending) : ''" 
+                           :undo="sending?.status === 'Cancelled'"/>
     </div>
 </template>
 

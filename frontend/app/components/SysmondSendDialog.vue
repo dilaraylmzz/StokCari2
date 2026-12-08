@@ -4,6 +4,7 @@
         kind: 'stocks' | 'accounts' | 'receipts' // istek yolu: /api/integration/sysmond/{kind}/{id}
         id: string | null
         title: string // pencerede gösterilecek kayıt, ör. "ELMA - Elma"
+        undo?: boolean // iptal edilmiş fiş: SysmondAX'te işleme geri alınır
     }>()
 
     // v-model:visible ile açılıp kapanır
@@ -55,11 +56,20 @@
 <template>
     <Dialog v-model:visible="visible" modal header="SysmondAX'e gönder" :style="{ width: '28rem' }">
         <template v-if="!result">
-            <p><b>{{ title }}</b> SysmondAX'e gönderilsin mi?</p>
-            <p v-if="kind === 'receipts'" class="hint">
-                Fiş SysmondAX'te stok fişi olarak işlenir ve oradaki stok miktarı değişir.
-                Fişin stoğu daha önce gönderilmemişse önce stok gönderilir.
-            </p>
+            <template v-if="undo">
+                <p><b>{{ title }}</b> iptali SysmondAX'e gönderilsin mi?</p>
+                <p class="hint">
+                    SysmondAX'teki fişin işlemesi geri alınır ve oradaki stok miktarı eski haline döner.
+                    Fiş SysmondAX'te silinmez, taslağa döner.
+                </p>
+            </template>
+            <template v-else>
+                <p><b>{{ title }}</b> SysmondAX'e gönderilsin mi?</p>
+                <p v-if="kind === 'receipts'" class="hint">
+                    Fiş SysmondAX'te stok fişi olarak işlenir ve oradaki stok miktarı değişir.
+                    Fişin stoğu daha önce gönderilmemişse önce stok gönderilir.
+                </p>
+            </template>
         </template>
         <Message v-else severity="success">{{ outcomeText[result.outcome] }}</Message>
 
