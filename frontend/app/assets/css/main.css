@@ -1,7 +1,74 @@
 /* Tüm sayfalar için genel stil */
+
+/* Ortak tasarım değerleri: renk, köşe, gölge. Başka dosyalarda var(--app-...) ile kullanılır. */
+:root {
+    --app-bg: #f1f5f9;
+    --app-surface: #ffffff;
+    --app-border: #e2e8f0;
+    --app-text: #0f172a;
+    --app-muted: #64748b;
+    --app-primary: #4f46e5;
+    --app-primary-dark: #312e81;
+    --app-radius: 12px;
+    --app-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+* {
+    box-sizing: border-box;
+}
+
 body {
     margin: 0;
     font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
-    background: #f8fafc;
-    color: #1e293b;
+    background: var(--app-bg);
+    color: var(--app-text);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Sayfa başlıkları */
+.content h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0 0 1.25rem;
+}
+
+/* Arama / filtre çubuğu: beyaz kart */
+.toolbar {
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    box-shadow: var(--app-shadow);
+    padding: 0.75rem;
+    margin-bottom: 1rem !important;
+}
+
+/* Tablolar: beyaz kart, yuvarlak köşe, gölge */
+.p-datatable {
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    box-shadow: var(--app-shadow);
+    overflow: hidden;
+}
+
+    /* Tablo başlık satırı: küçük, büyük harf, gri */
+    .p-datatable .p-datatable-header-cell {
+        background: #f8fafc;
+        color: var(--app-muted);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    /* Sayfalama çubuğu tablodan ince bir çizgiyle ayrılır */
+    .p-datatable .p-paginator {
+        border-top: 1px solid var(--app-border);
+    }
+
+/* Pencere başlıkları biraz daha belirgin */
+.p-dialog .p-dialog-title {
+    font-size: 1.15rem;
+    font-weight: 700;
 }
