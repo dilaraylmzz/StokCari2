@@ -302,6 +302,17 @@
             actionBusy.value = false
         }
     }
+
+    // ---- SysmondAX'e gönderim (yalnızca Admin, yalnızca onaylı fiş)
+    // İptal edilen fişin gönderimi (SysmondAX'te geri alma) Aşama 2 testinden sonra eklenecek.
+
+    const sendVisible = ref(false)
+    const sending = ref<Receipt | null>(null)
+
+    function askSend(r: Receipt) {
+        sending.value = r
+        sendVisible.value = true
+    }
 </script>
 
 <template>
@@ -373,8 +384,12 @@
                         <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil"
                                 @click="askAction('delete', row)" />
                     </template>
-                    <Button v-else-if="row.status === 'Approved'" icon="pi pi-ban" text rounded severity="warn"
-                            aria-label="İptal et" @click="askAction('cancel', row)" />
+                    <template v-else-if="row.status === 'Approved'">
+                        <Button icon="pi pi-ban" text rounded severity="warn"
+                                aria-label="İptal et" @click="askAction('cancel', row)" />
+                        <Button v-if="isAdmin" icon="pi pi-send" text rounded severity="info"
+                                aria-label="SysmondAX'e gönder" @click="askSend(row)" />
+                    </template>
                 </template>
             </Column>
         </DataTable>
@@ -444,6 +459,9 @@
                         @click="confirmAction" />
             </div>
         </Dialog>
+
+        <SysmondSendDialog v-model:visible="sendVisible" kind="receipts" :id="sending?.id ?? null"
+                           :title="sending ? receiptTitle(sending) : ''" />
     </div>
 </template>
 

@@ -177,6 +177,16 @@
             deleteBusy.value = false
         }
     }
+
+    // ---- SysmondAX'e gönderim (yalnızca Admin)
+
+    const sendVisible = ref(false)
+    const sending = ref<Account | null>(null)
+
+    function askSend(a: Account) {
+        sending.value = a
+        sendVisible.value = true
+    }
 </script>
 
 <template>
@@ -217,11 +227,13 @@
                     {{ formatBalance(row.balance) }}
                 </template>
             </Column>
-            <Column style="width: 7rem">
+            <Column style="width: 10rem">
                 <template #body="{ data: row }">
                     <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(row)" />
                     <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil"
                             @click="askDelete(row)" />
+                    <Button v-if="isAdmin" icon="pi pi-send" text rounded severity="info"
+                            aria-label="SysmondAX'e gönder" @click="askSend(row)" />
                 </template>
             </Column>
         </DataTable>
@@ -273,6 +285,9 @@
                         @click="confirmDelete" />
             </div>
         </Dialog>
+
+        <SysmondSendDialog v-model:visible="sendVisible" kind="accounts" :id="sending?.id ?? null"
+                           :title="sending ? `${sending.code} - ${sending.name}` : ''" />
     </div>
 </template>
 
