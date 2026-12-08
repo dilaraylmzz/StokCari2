@@ -30,6 +30,7 @@
                 <NuxtLink to="/">Ana sayfa</NuxtLink>
                 <NuxtLink to="/stocks">Stoklar</NuxtLink>
                 <NuxtLink to="/accounts">Cariler</NuxtLink>
+                <NuxtLink to="/receipts">Fişler</NuxtLink>
             </nav>
             <div class="user">
                 <Select v-if="isAdmin" v-model="selectedCompanyId" :options="activeCompanies"
