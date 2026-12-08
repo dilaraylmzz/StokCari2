@@ -6,8 +6,17 @@
     // Şirket listesi yalnızca Admin için yüklenir (GET /api/companies yalnızca Admin'e açık)
     const { data: companies } = await useAsyncData('layout-companies',
         () => isAdmin.value
-            ? api<{ items: { id: string; name: string }[] }>('/api/companies', { query: { pageSize: 100 } })
+            ? api<{ items: { id: string; name: string; isActive: boolean }[] }>('/api/companies', { query: { pageSize: 100 } })
             : Promise.resolve(null))
+
+    // Pasif şirketler seçicide gösterilmez: pasif şirkete yeni kayıt eklenmesin
+    const activeCompanies = computed(() => companies.value?.items.filter(c => c.isActive) ?? [])
+
+    // Çerezde pasif (ya da silinmiş) bir şirket seçili kalmışsa seçimi temizle
+    watch(activeCompanies, list => {
+        if (selectedCompanyId.value && !list.some(c => c.id === selectedCompanyId.value))
+            selectedCompanyId.value = null
+    }, { immediate: true })
 
     // Şirket değişince açık sayfadaki veriler yeni şirkete göre yeniden yüklenir
     watch(selectedCompanyId, () => refreshNuxtData())
@@ -20,9 +29,10 @@
                 <strong class="brand">StokCari</strong>
                 <NuxtLink to="/">Ana sayfa</NuxtLink>
                 <NuxtLink to="/stocks">Stoklar</NuxtLink>
+                <NuxtLink to="/accounts">Cariler</NuxtLink>
             </nav>
             <div class="user">
-                <Select v-if="isAdmin" v-model="selectedCompanyId" :options="companies?.items ?? []"
+                <Select v-if="isAdmin" v-model="selectedCompanyId" :options="activeCompanies"
                         option-label="name" option-value="id" placeholder="Tüm şirketler" show-clear
                         class="company-select" />
                 <span><i class="pi pi-user" /> {{ user?.username }}</span>
