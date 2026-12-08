@@ -303,7 +303,7 @@
         }
     }
 
-    // ---- SysmondAX'e gönderim (yalnızca Admin, yalnızca onaylı fiş)
+    // ---- SysmondAX'e gönderim (yalnızca Admin, onaylı veya iptal edilmiş fiş)
 
     const sendVisible = ref(false)
     const sending = ref<Receipt | null>(null)
