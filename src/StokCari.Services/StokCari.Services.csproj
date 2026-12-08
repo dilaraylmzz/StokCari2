@@ -9,7 +9,7 @@
   <ItemGroup>
     <!-- PasswordHasher, ILogger vb. için -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="AutoMapper" Version="15.1.3" />
+    <PackageReference Include="AutoMapper" Version="15.1.4" />
     <PackageReference Include="StackExchange.Redis" Version="2.*" />
   </ItemGroup>
 
